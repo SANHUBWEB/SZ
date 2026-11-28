@@ -515,7 +515,19 @@
       }
     }
 
-  </style>
+      /* Compact customer header after moving shortcuts into the side menu */
+    #website-view header .header-actions{display:none !important}
+    #website-view header{
+      display:flex;
+      flex-wrap:wrap;
+      align-items:center;
+      gap:10px;
+    }
+    #website-view header .header-left{flex:1 1 100%;min-width:0}
+    #website-view header .header-search-wrap{flex:1 1 100%;width:100%;min-width:0}
+    #website-view header .logo{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+</style>
 </head>
 <body>
 
@@ -548,12 +560,7 @@
         <span>🔍</span>
         <input type="text" id="store-search-input" placeholder="Search Antivirus, MS Office, Brands..." oninput="handleStoreSearch(this.value)">
       </div>
-      <div class="header-actions">
-        <button type="button" class="header-pill-btn" onclick="openWishlist()">♡ Saved (<span id="wishlist-count">0</span>)</button>
-        <button type="button" class="header-pill-btn" onclick="openCustomerCart()">🛒 Cart (<span id="customer-cart-count">0</span>)</button>
-        <button type="button" class="header-pill-btn" onclick="openOrderTracking()">📦 Track</button>
-        <button type="button" class="header-pill-btn" onclick="openBillDownloadModal()">📄 Bill Download</button>
-      </div>
+      <!-- Customer shortcuts moved into the left menu to keep the header compact. -->
     </header>
 
     <!-- Header Ke Niche Note Slideshow / Ticker -->
@@ -2312,7 +2319,13 @@
         <li class="${m.type === 'bill' ? 'highlight-menu' : ''}" onclick="handleMenuClick('${escapeJsStr(m.id)}')">
           <span>${escapeHtml(m.label)}</span> <span>›</span>
         </li>
-      `).join('');
+      `).join('') + `
+        <li onclick="runCustomerMenuAction('saved')"><span>♡ Saved (<b id="wishlist-count">0</b>)</span><span>›</span></li>
+        <li onclick="runCustomerMenuAction('cart')"><span>🛒 Cart (<b id="customer-cart-count">0</b>)</span><span>›</span></li>
+        <li onclick="runCustomerMenuAction('track')"><span>📦 Track Order</span><span>›</span></li>
+        <li onclick="runCustomerMenuAction('bill')"><span>📄 Bill Download</span><span>›</span></li>
+        <li class="highlight-menu" onclick="runCustomerMenuAction('support')"><span>🎧 Customer Support</span><span>›</span></li>
+      `;
 
       renderSlidesOnly();
       renderPromoBlocksOnce();
@@ -2555,6 +2568,15 @@
     function toggleMenu() {
       document.getElementById('sidebar').classList.toggle('active');
       document.getElementById('sidebar-overlay').classList.toggle('active');
+    }
+
+    function runCustomerMenuAction(action) {
+      toggleMenu();
+      if (action === 'saved') { openWishlist(); return; }
+      if (action === 'cart') { openCustomerCart(); return; }
+      if (action === 'track') { openOrderTracking(); return; }
+      if (action === 'bill') { openBillDownloadModal(); return; }
+      if (action === 'support') { openWhatsAppSupportModal(); return; }
     }
 
     // ================= PRODUCT DETAIL & BOOKING =================
@@ -5459,21 +5481,50 @@
     }
     function runFooterAction(action){
       const info=(title,message)=>showInfoModal(title,message);
+      const business=(state.settings.fields.businessName&&state.settings.fields.businessName.value)||'SANZONE INFOTECH';
+      const email=(state.settings.fields.email&&state.settings.fields.email.value)||'Not published yet — please use WhatsApp support.';
+      const phone=(state.settings.fields.altNumber&&state.settings.fields.altNumber.value)||'Open WhatsApp Support from this menu.';
+      const about=(state.settings.fields.about&&state.settings.fields.about.value)||'Authorized Software, Antivirus, MS Office & Multi-Category Store.';
       switch(action){
-        case 'signin': info('Sign In','Customer sign-in is not separately configured on this website yet. You can continue shopping, use your cart and contact SANZONE INFOTECH for account assistance.');break;
-        case 'create-account': info('Create Account','Customer account registration is not separately configured on this website yet. Please contact SANZONE INFOTECH for assistance.');break;
-        case 'about': info('About Us',state.settings.fields.about.value||'Welcome to SANZONE INFOTECH.');break;
-        case 'contact': openWhatsAppSupportModal();break;
-        case 'career': info('Career','For career opportunities, please contact SANZONE INFOTECH.');break;
-        case 'sitemap': info('Sitemap','Browse the website using the main menu, product categories, brand stores and search bar.');break;
-        case 'support': openWhatsAppSupportModal();break;
-        case 'returns': info('Returns & Refunds','For return or refund assistance, contact SANZONE INFOTECH with your order details.');break;
-        case 'shipping': info('Shipping Information','Delivery or service fulfilment details are confirmed during order processing. Contact SANZONE INFOTECH for order-specific updates.');break;
-        case 'privacy': info('Privacy Policy',state.settings.privacyPolicy||'Please contact SANZONE INFOTECH for our privacy policy.');break;
-        case 'order': info('How to Order','Choose a product, review its details, add it to your cart and continue to checkout.');break;
-        case 'payments': info('Payment Methods','Available payment methods are shown during checkout for your order.');break;
-        case 'delivery': info('Delivery Information','Delivery details and timelines are confirmed for each order. Contact SANZONE INFOTECH for assistance.');break;
-        default: info('SANZONE INFOTECH','Please contact customer support for assistance.');
+        case 'signin':
+          info('Sign In',`CUSTOMER SIGN IN\n\nCustomer login is not currently enabled as a separate account feature on this store.\n\nYou can still browse products, add items to your cart, place an order and use the order/bill lookup options available on the website.\n\nNeed help with an existing purchase? Open Customer Support and share your order ID and registered mobile number.`);
+          break;
+        case 'create-account':
+          info('Create Account',`CREATE A CUSTOMER ACCOUNT\n\nOnline customer registration is not currently enabled on this website.\n\nFor help with an order, invoice, product selection or service request, contact ${business} through the Customer Support option. Keep your order ID and mobile number ready, if you have already placed an order.`);
+          break;
+        case 'about':
+          info('About Us',`${business}\n\nWHO WE ARE\n${about}\n\nWHAT YOU CAN FIND HERE\n• Genuine antivirus and security software options\n• Microsoft Office and productivity software\n• Product details, pricing and stock information\n• Online / remote installation support where offered\n• Expert visit installation where offered\n• Order assistance and bill download support\n\nOUR APPROACH\nWe aim to make software selection and purchase simple by providing product information, order assistance and support for installation and activation. Product availability, license type, validity and installation charges are shown on the relevant product or checkout screen.\n\nFor product guidance or assistance with an existing order, use Contact Us / Help & Support.`);
+          break;
+        case 'contact':
+          openWhatsAppSupportModal();
+          break;
+        case 'career':
+          info('Careers',`CAREER ENQUIRIES — ${business}\n\nInterested in working with us or collaborating?\n\nPlease open Customer Support and select the general enquiry option. Include:\n• Your name and contact number\n• The role or type of collaboration you are interested in\n• Your experience and a short introduction\n\nWe will review your enquiry and respond if a suitable opportunity is available. This page does not represent a current job vacancy.`);
+          break;
+        case 'sitemap':
+          info('Website Guide',`EXPLORE ${business}\n\n• Home — browse the latest store products\n• Product Categories — explore available software and services\n• Brands — browse products by brand\n• Search — find antivirus, MS Office and other listed products\n• Saved — view products you have saved\n• Cart — review selected products before checkout\n• Track Order / History — check available order information\n• Bill Download — find and download an available sales receipt\n• Customer Support — ask for product, order, payment or installation help\n\nUse the ☰ menu at the top of the website to open the customer shortcuts.`);
+          break;
+        case 'support':
+          openWhatsAppSupportModal();
+          break;
+        case 'returns':
+          info('Returns & Refunds',`RETURNS, CANCELLATIONS & REFUNDS\n\nBEFORE YOU BUY\nPlease check the product name, edition, device / operating-system compatibility, license validity and quantity before confirming your order. Contact support if you are unsure which product is right for your device.\n\nDIGITAL SOFTWARE & LICENSES\n• A genuine digital license key that has already been delivered or activated is non-refundable, as stated in the store's current sales terms.\n• If a key is not received, is reported invalid, or an order has a payment / delivery issue, contact support with your Order ID, Bill Number and payment reference so the case can be checked.\n• Do not share your password, UPI PIN or OTP with anyone.\n\nCANCELLATION / REFUND REQUEST\nSend your order ID, registered mobile number, reason for the request and payment reference through Help & Support. Requests are reviewed against the order status, product type and whether the digital key has been delivered or activated.\n\nNo refund is promised automatically. The outcome and any applicable process will be communicated after verification.`);
+          break;
+        case 'shipping':
+        case 'delivery':
+          info('Delivery Information',`DELIVERY & SERVICE FULFILMENT\n\nDIGITAL PRODUCTS\nFor software and license products, delivery may be completed digitally using the contact details provided with the order. Please keep your phone and email accessible and follow the activation instructions supplied with your purchase.\n\nINSTALLATION OPTIONS\n• Online / Remote Installation: remote assistance is available for products where this option is offered. The default store installation charge is ₹${Number(state.settings.installOnline)||299}; the final charge shown for the selected product / order takes priority.\n• Expert Visit Installation: an in-person visit may be available for supported locations and products. The default store installation charge is ₹${Number(state.settings.installVisit)||400}; confirm availability and the final charge with support before placing the order.\n\nTIMING & STATUS\nDelivery / installation timing depends on product availability, payment verification, customer response and service scheduling. A fixed delivery time is not guaranteed unless it is specifically confirmed for your order.\n\nFor an update, share your Order ID and registered mobile number through Customer Support.`);
+          break;
+        case 'privacy':
+          info('Privacy Policy',`PRIVACY POLICY — ${business}\n\nINFORMATION YOU MAY PROVIDE\nWhen you place an order or request support, the website may ask for details such as your name, mobile number, email address, delivery / service address, device information, order details and payment reference. Please provide only information needed for your request.\n\nHOW INFORMATION IS USED\nThe information is used to process and verify orders, coordinate digital delivery or installation, prepare invoices / receipts, respond to support requests, and help resolve payment or order issues.\n\nPAYMENT SAFETY\nWhere manual UPI payment is offered, use the payment details displayed in the checkout flow and share only the transaction reference or requested payment confirmation. ${business} will never need your UPI PIN, banking password, card PIN or OTP to verify an order. Never disclose these secrets to anyone.\n\nSHARING & SERVICE PROVIDERS\nInformation may be processed by the hosting, database, communication or payment services used to operate the website, or disclosed where required by applicable law. Do not submit sensitive information in optional message fields.\n\nDATA & CORRECTIONS\nIf you want to ask about, correct or request deletion of information associated with an order, contact support and provide the relevant Order ID and contact number. Some transaction or invoice records may need to be retained for business, security or legal purposes.\n\nPOLICY UPDATES\nThis notice may be updated when store operations or applicable requirements change. The latest version displayed on this website applies to future use. For privacy questions, contact Customer Support.`);
+          break;
+        case 'order':
+          info('How to Order',`HOW TO PLACE AN ORDER\n\n1. BROWSE — Use the categories, brand filters or search bar to find the product you need.\n2. CHECK DETAILS — Open the product and verify its name, edition, device / OS compatibility, validity, stock and price.\n3. SELECT INSTALLATION — If offered, choose Online / Remote Installation or Expert Visit Installation. Check the applicable charge before continuing.\n4. ADD TO CART — Tap + Cart to continue shopping, or Buy Now to proceed with the selected product.\n5. ENTER DETAILS — Provide your name, mobile number and the other checkout details requested. Check them carefully so delivery and support can reach you.\n6. REVIEW & PAY — Review the order total and use a payment method currently enabled and displayed at checkout.\n7. SAVE YOUR DETAILS — Keep the Order ID / payment reference. Use Track Order, History or Bill Download from the menu when available.\n8. INSTALL & ACTIVATE — Follow the instructions provided for your product. Contact support if you need help.\n\nPlease do not share OTPs, passwords or UPI PINs with anyone.`);
+          break;
+        case 'payments':
+          info('Payment Methods',`PAYMENT METHODS\n\nThe checkout page shows the payment methods currently enabled by the store administrator. Availability can change, so please follow the options shown for your order.\n\nMANUAL UPI\nWhen enabled and configured, checkout displays the store's UPI payment instructions / QR code. Pay the exact order amount and retain the UPI transaction reference. Submit the requested confirmation so the order can be checked.\n\nONLINE PAYMENT GATEWAY\nA gateway option such as Razorpay may appear only if enabled by the administrator. If checkout states that gateway integration is pending or unavailable, do not treat it as a completed payment. Use another currently available method or contact support.\n\nIMPORTANT SAFETY\n• Verify the payee name and amount before paying.\n• Never share your UPI PIN, OTP, card PIN or banking password.\n• A payment screenshot alone may not confirm settlement; the transaction may need verification.\n• Keep your Order ID and transaction reference for assistance.\n\nThe final payable amount and available methods are shown at checkout.`);
+          break;
+        default:
+          info(business,'For assistance, please open Customer Support from the website menu.');
       }
     }
 
