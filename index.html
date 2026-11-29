@@ -1943,25 +1943,12 @@
         setSyncBadge('Firebase Firestore Connected (shop1-7022a)', true);
         startRealtimeListeners();
 
-        auth.onAuthStateChanged(async (user) => {
+        // S2-style Firebase login behavior: any valid Firebase email/password
+        // account is accepted for the Admin portal. SZ's other modules remain unchanged.
+        auth.onAuthStateChanged((user) => {
+          currentAuthRole = user ? 'admin' : null;
           if (user) {
-            try {
-              const tokenInfo = await user.getIdTokenResult(true);
-              if (tokenInfo.claims.admin === true) {
-                currentAuthRole = 'admin';
-                setTimeout(() => v14MigrateLegacyImagesToStorage().catch(e => console.warn('V14 image migration:', e)), 1200);
-              } else {
-                currentAuthRole = null;
-                await auth.signOut();
-                setSyncBadge('Signed in, but this account has no admin permission.', false);
-              }
-            } catch (claimError) {
-              currentAuthRole = null;
-              console.warn('Admin claim verification failed:', claimError);
-              await auth.signOut();
-            }
-          } else {
-            currentAuthRole = null;
+            setTimeout(() => v14MigrateLegacyImagesToStorage().catch(e => console.warn('V14 image migration:', e)), 1200);
           }
         });
       } catch (e) {
@@ -2236,13 +2223,7 @@
           return;
         }
         try {
-          const credential = await auth.signInWithEmailAndPassword(u, p);
-          const tokenInfo = await credential.user.getIdTokenResult(true);
-          if (tokenInfo.claims.admin !== true) {
-            await auth.signOut();
-            currentAuthRole = null;
-            throw new Error('This account is not authorized as SANZONE INFOTECH admin. Ask the project owner to grant the admin role securely.');
-          }
+          await auth.signInWithEmailAndPassword(u, p);
           currentAuthRole = 'admin';
           advancedAudit('Admin login', u);
           closeRoleLogin();
