@@ -2100,18 +2100,25 @@
       }
     }
 
-    async function saveOrderDoc(order) {
-      saveLocalState();
-      if (firebaseReady && db) {
-        try {
-          const { id, ...rest } = order;
-          await db.collection('orders').doc(id).set({
-            ...rest,
-            createdAtMs: rest.createdAtMs || Date.now()
-          }, { merge: true });
-        } catch (e) {
-          console.warn('Order doc save error:', e);
-        }
+    async function saveOrderDoc(order, strict = false) {
+      if (!firebaseReady || !db) {
+        saveLocalState();
+        if (strict) throw new Error('Firebase connection unavailable. Order/proof was not saved to the shared cloud database.');
+        return false;
+      }
+      try {
+        const { id, ...rest } = order;
+        await db.collection('orders').doc(id).set({
+          ...rest,
+          createdAtMs: rest.createdAtMs || Date.now()
+        }, { merge: true });
+        saveLocalState();
+        return true;
+      } catch (e) {
+        console.warn('Order doc save error:', e);
+        if (strict) throw e;
+        saveLocalState();
+        return false;
       }
     }
 
@@ -2253,13 +2260,23 @@
         }
         try {
           await auth.signInWithEmailAndPassword(u, p);
-          currentAuthRole = 'admin';
-          advancedAudit('Admin login', u);
-          closeRoleLogin();
-          switchMainView('admin-view');
+        } catch (err) {
+          alert('Admin Auth Failed: ' + (err.message || 'Email/password ya Firebase Auth configuration check karein.'));
+          return;
+        }
+
+        // Credentials are accepted at this point. Keep dashboard/runtime errors
+        // separate so a missing admin UI function is never reported as bad login.
+        currentAuthRole = 'admin';
+        advancedAudit('Admin login', u);
+        closeRoleLogin();
+        switchMainView('admin-view');
+        try {
           renderAllAdmin();
         } catch (err) {
-          alert('Admin Auth Failed: ' + err.message);
+          console.error('Admin dashboard render failed:', err);
+          alert('Admin Login Successful, lekin Dashboard Load Failed: ' + (err.message || 'Unknown error') +
+            '\nPlease refresh the page. Payment/receipt status ko verify kiye bina Paid mark na karein.');
         }
       } else {
         const ph = await sha256Hex('omsai|' + u.toLowerCase() + '|' + p);
@@ -2420,7 +2437,16 @@
     function loadMoreStoreProducts(){const all=window.__sanzoneStoreProducts||[],page=(window.__sanzoneStorePage||1)+1;window.__sanzoneStorePage=page;const visible=all.slice(0,page*24),grid=document.getElementById('frontend-products');grid.innerHTML=visible.map(p=>{const badge=getProductBadge(p),name=escapeHtml(p.name),brand=escapeHtml(p.brand),van=escapeHtml(p.van),fb=svgPlaceholder(p.name||p.brand||'Product','#1e293b','#fff');return `<div class="product-card" onclick="openProductDetail(${Number(p.id)})"><button type="button" class="wishlist-toggle ${isWishlisted(p.id)?'active':''}" aria-label="Save to wishlist" aria-pressed="${isWishlisted(p.id)}" onclick="event.stopPropagation();toggleWishlist(${Number(p.id)})">${isWishlisted(p.id)?'♥':'♡'}</button><div><img src="${escapeHtml(p.image||fb)}" class="product-img" loading="lazy" decoding="async" alt="${name}" onerror="this.onerror=null;this.src='${fb}'"><div class="product-brand">${brand} • VAN: ${van}</div><div class="product-name">${name}</div><div class="product-tags">${p.os?`<span class="p-tag">${escapeHtml(p.os)}</span>`:''}${p.years&&p.years!=='0'?`<span class="p-tag">${escapeHtml(p.years)} Yr</span>`:''}</div></div><div><div class="product-price">₹${getEffectiveProductPrice(p)}</div><div class="badge-status ${badge.cls}">${escapeHtml(badge.text)}</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:9px;"><button type="button" class="btn-blue" style="padding:9px 5px;" onclick="event.stopPropagation();addProductToCart(${Number(p.id)})">＋ Cart</button><button type="button" class="btn-green" style="padding:9px 5px;" onclick="event.stopPropagation();quickBuyProduct(${Number(p.id)})">BUY NOW</button></div></div></div>`;}).join('');document.getElementById('shop-load-more')?.classList.toggle('hidden',visible.length>=all.length);const c=document.getElementById('shop-result-count');if(c)c.textContent=`Showing ${visible.length} of ${all.length} products`;}
     function handleStoreSearchNow(val){const q=String(val||'').trim().toLowerCase();document.getElementById('brand-store-section').classList.add('hidden');if(!q){renderStorefront();return;}renderStorefront(p=>(p.name||'').toLowerCase().includes(q)||(p.brand||'').toLowerCase().includes(q)||(p.category||'').toLowerCase().includes(q)||String(p.van||'').includes(q),`SEARCH: "${val}"`);}
     function openOrderTracking(){document.getElementById('tracking-result').innerHTML='';document.getElementById('track-order-id').value='';document.getElementById('track-mobile').value='';document.getElementById('tracking-modal').classList.add('active');}
-    function findTrackedOrder(){const id=document.getElementById('track-order-id').value.trim(),mobile=document.getElementById('track-mobile').value.replace(/\D/g,'');if(!id||mobile.length<8){alert('Order ID aur valid mobile number enter karein.');return;}const order=(state.orders||[]).find(o=>String(o.id||o.orderId||'').toLowerCase()===id.toLowerCase()&&String(o.mobile||o.phone||o.customerMobile||'').replace(/\D/g,'').endsWith(mobile.slice(-10)));const host=document.getElementById('tracking-result');if(!order){host.innerHTML='<p style="color:#b42318;">Order nahi mila. Order ID/mobile check karein; cloud sync mein order load hona zaroori hai.</p>';return;}const raw=String(order.status||'Pending').toLowerCase();let active=0;if(/confirm|accept/.test(raw))active=1;if(/process|prepar/.test(raw))active=2;if(/dispatch|install|ship/.test(raw))active=3;if(/complete|deliver|paid/.test(raw)||order.paymentVerified)active=4;if(/cancel|refund/.test(raw)){host.innerHTML=`<div class="review-card"><b>Order ${escapeHtml(id)}</b><p>Status: ${escapeHtml(order.status||'Cancelled')}</p></div>`;return;}const stages=['Order Placed','Confirmed','Processing','Dispatched / Installation','Completed'];host.innerHTML=`<div class="review-card"><b>Order ${escapeHtml(id)}</b><div style="font-size:12px;color:#667085;margin:4px 0 12px;">${escapeHtml(order.productName||order.product||'Your order')} · ${escapeHtml(order.status||'Pending')}</div>${stages.map((x,i)=>`<div class="track-step ${i<=active?'done':''}"><span class="track-dot">${i<=active?'✓':i+1}</span><div><b>${x}</b><div style="font-size:11px;color:#667085;">${i===active?'Current stage':''}</div></div></div>`).join('')}</div>`;}
+    function isOrderPaymentConfirmed(order) {
+      if (!order) return false;
+      const status = String(order.status || '').toLowerCase();
+      return !!order.paymentVerified ||
+        !!order.paymentVerifiedByAdmin ||
+        String(order.paymentStatus || '').toLowerCase() === 'received' ||
+        /payment\s+(verified|manually confirmed)/.test(status);
+    }
+
+    function findTrackedOrder(){const id=document.getElementById('track-order-id').value.trim(),mobile=document.getElementById('track-mobile').value.replace(/\D/g,'');if(!id||mobile.length<8){alert('Order ID aur valid mobile number enter karein.');return;}const order=(state.orders||[]).find(o=>String(o.id||o.orderId||'').toLowerCase()===id.toLowerCase()&&String(o.mobile||o.phone||o.customerMobile||'').replace(/\D/g,'').endsWith(mobile.slice(-10)));const host=document.getElementById('tracking-result');if(!order){host.innerHTML='<p style="color:#b42318;">Order nahi mila. Order ID/mobile check karein; cloud sync mein order load hona zaroori hai.</p>';return;}const raw=String(order.status||'Pending').toLowerCase();let active=0;if(/confirm|accept/.test(raw))active=1;if(/process|prepar/.test(raw))active=2;if(/dispatch|install|ship/.test(raw))active=3;if(/complete|deliver/.test(raw))active=4;if(/cancel|refund/.test(raw)){host.innerHTML=`<div class="review-card"><b>Order ${escapeHtml(id)}</b><p>Status: ${escapeHtml(order.status||'Cancelled')}</p></div>`;return;}const stages=['Order Placed','Confirmed','Processing','Dispatched / Installation','Completed'];host.innerHTML=`<div class="review-card"><b>Order ${escapeHtml(id)}</b><div style="font-size:12px;color:#667085;margin:4px 0 12px;">${escapeHtml(order.productName||order.product||'Your order')} · ${escapeHtml(order.status||'Pending')}</div>${stages.map((x,i)=>`<div class="track-step ${i<=active?'done':''}"><span class="track-dot">${i<=active?'✓':i+1}</span><div><b>${x}</b><div style="font-size:11px;color:#667085;">${i===active?'Current stage':''}</div></div></div>`).join('')}</div>`;}
     function readProductReviews(id){try{const a=JSON.parse(localStorage.getItem(REVIEWS_KEY)||'{}');return Array.isArray(a[String(id)])?a[String(id)]:[];}catch(e){return [];}}
     function renderProductReviews(id){activeReviewProductId=id;const reviews=readProductReviews(id),summary=document.getElementById('product-review-summary'),list=document.getElementById('product-review-list');if(!summary||!list)return;const avg=reviews.length?reviews.reduce((n,r)=>n+Number(r.rating||0),0)/reviews.length:0;summary.textContent=reviews.length?`${avg.toFixed(1)} / 5 · ${reviews.length} browser-saved review(s)`:'No reviews yet. Be the first to share your experience.';list.innerHTML=reviews.slice().reverse().map(r=>`<div class="review-card"><div class="review-stars">${'★'.repeat(Number(r.rating)||0)}${'☆'.repeat(5-(Number(r.rating)||0))}</div><b>${escapeHtml(r.name||'Customer')}</b><p style="font-size:13px;margin-top:5px;">${escapeHtml(r.text||'')}</p><small style="color:#667085;">${escapeHtml(r.date||'')}</small></div>`).join('');}
     function submitProductReview(){if(!activeReviewProductId){alert('Pehle product open karein.');return;}const name=document.getElementById('review-name').value.trim(),textVal=document.getElementById('review-text').value.trim(),rating=Number(document.getElementById('review-rating').value);if(!name||!textVal){alert('Name aur review dono fill karein.');return;}let all={};try{all=JSON.parse(localStorage.getItem(REVIEWS_KEY)||'{}')}catch(e){}const list=Array.isArray(all[String(activeReviewProductId)])?all[String(activeReviewProductId)]:[];list.push({name,text:textVal,rating,date:new Date().toLocaleDateString()});all[String(activeReviewProductId)]=list.slice(-50);try{localStorage.setItem(REVIEWS_KEY,JSON.stringify(all));}catch(e){alert('Review save nahi ho paya.');return;}document.getElementById('review-name').value='';document.getElementById('review-text').value='';renderProductReviews(activeReviewProductId);alert('Review is browser mein save ho gaya.');}
@@ -2982,7 +3008,15 @@
       const paymentModes = state.settings.paymentModes || { razorpay:false, upiManual:true };
       const manualUpiOn = paymentModes.upiManual !== false;
       const razorpayOn = !!paymentModes.razorpay;
-      if (!manualUpiOn && !razorpayOn) { alert('Abhi koi payment method enabled nahi hai. Store admin se contact karein.'); return; }
+      if (!manualUpiOn) {
+        if (razorpayOn) showGatewayIntegrationPending('Razorpay');
+        else alert('Abhi koi working payment method enabled nahi hai. Store admin se contact karein.');
+        return;
+      }
+      if (!firebaseReady || !db) {
+        alert('Order server se connect nahi ho raha. Abhi payment mat karein. Internet/Firebase connection theek hone ke baad dobara try karein.');
+        return;
+      }
       const upiId = state.settings.upiId || '';
       const upiName = state.settings.upiName || 'SANZONE INFOTECH';
       if (manualUpiOn && (!upiId || !upiId.includes('@'))) { alert('Admin ko pehle Settings mein valid UPI ID configure karni hogi.'); return; }
@@ -2990,7 +3024,7 @@
       const phone = document.getElementById('book-phone').value.trim();
       const email = document.getElementById('book-email').value.trim();
       const address = document.getElementById('book-address').value.trim();
-      const orderId = 'ORD-' + Math.floor(100000 + Math.random() * 900000);
+      const orderId = 'ORD-' + db.collection('orders').doc().id.toUpperCase();
       activeDraftOrderId = orderId;
       document.getElementById('live-order-badge-id').innerText = orderId;
       const orderLines=cartMode?lines.map(x=>({...x})): [{
@@ -3013,7 +3047,16 @@
       };
       state.orders.unshift(liveOrder);
       saveMyLocalOrderId(orderId);
-      await saveOrderDoc(liveOrder);
+      try {
+        await saveOrderDoc(liveOrder, true);
+      } catch (saveErr) {
+        state.orders = (state.orders || []).filter(x => x.id !== orderId);
+        try { localStorage.setItem(MY_ORDERS_KEY, JSON.stringify(getMyLocalOrderIds().filter(x => x !== orderId))); } catch (e) {}
+        saveLocalState();
+        activeDraftOrderId = '';
+        alert('Order cloud mein save nahi hua, isliye payment QR nahi dikhaya gaya. Aapka payment abhi initiate nahi hua. Error: ' + (saveErr.message || 'Unknown error'));
+        return;
+      }
       if(appliedVoucher){const usedVoucher=(state.settings.vouchers||[]).find(v=>String(v.id)===String(appliedVoucher.id));if(usedVoucher&&!usedVoucher.used){usedVoucher.used=true;usedVoucher.usedAt=new Date().toISOString();usedVoucher.usedByOrder=orderId;saveLocalState();try{await pushCatalogAndConfigToCloud(false);}catch(vErr){console.warn('Voucher use sync pending:',vErr);}}}
       activeCustomerVoucher=null;
       updatePendingPaymentBanner();
@@ -3063,13 +3106,20 @@
       const { total, label } = getOrderInstallLabelAndTotal();
 
       if (o) {
-        o.status = 'Already Paid (Shared on WhatsApp)';
+        const previous = { ...o };
+        o.status = 'Payment Claimed — Pending Admin Verification';
         if (txn) o.txnId = txn;
-        await saveOrderDoc(o);
+        try {
+          await saveOrderDoc(o, true);
+        } catch (saveErr) {
+          Object.assign(o, previous);
+          alert('Payment claim cloud mein save nahi hua. WhatsApp message open nahi kiya gaya. Error: ' + (saveErr.message || 'Unknown error'));
+          return;
+        }
       }
 
       const msg = `*Already Payment Done — Screenshot Share*\nOrder ID: *${activeDraftOrderId}*\nName: ${custName}\nMobile: ${phone}\nProduct: ${currentProduct.name} (VAN: ${currentProduct.van})\nInstallation: ${label}\nAmount: *₹${total}*${txn ? '\nTxn ID: ' + txn : ''}\n\n(Main apna payment screenshot is chat mein attach kar raha/rahi hoon)`;
-      window.open(`https://wa.me/${waTarget}?text=${encodeURIComponent(msg)}`, '_blank');
+      window.open(`https://api.whatsapp.com/send?phone=${waTarget}&text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
     }
 
     async function previewBookingScreenshot(e) {
@@ -3088,11 +3138,20 @@
         alert('Please upload payment screenshot, enter Transaction ID, or click "Already Paid" WhatsApp button.');
         return;
       }
-      if (o) {
-        if (bookingScreenshotData) o.paymentScreenshot = bookingScreenshotData;
-        if (txn) o.txnId = txn;
-        o.status = 'Payment Screenshot Uploaded (Pending Admin Verify)';
-        await saveOrderDoc(o);
+      if (!o) {
+        alert('Order record nahi mila. Payment proof update nahi hua.');
+        return;
+      }
+      const previous = { ...o };
+      if (bookingScreenshotData) o.paymentScreenshot = bookingScreenshotData;
+      if (txn) o.txnId = txn;
+      o.status = 'Payment Screenshot Uploaded (Pending Admin Verify)';
+      try {
+        await saveOrderDoc(o, true);
+      } catch (saveErr) {
+        Object.assign(o, previous);
+        alert('Payment proof Firebase mein save nahi hua. Status Pending hi rahega. Error: ' + (saveErr.message || 'Unknown error'));
+        return;
       }
       closeBookingModal();
       closeProductDetail();
@@ -3286,7 +3345,7 @@
       if (device) fullMsg += `*Device / OS:* ${device}\n`;
       fullMsg += `\n${preset.msg}`;
       if (extra) fullMsg += `\n\n*Additional Details:* ${extra}`;
-      window.open(`https://wa.me/${waTarget}?text=${encodeURIComponent(fullMsg)}`, '_blank');
+      window.open(`https://api.whatsapp.com/send?phone=${waTarget}&text=${encodeURIComponent(fullMsg)}`, '_blank', 'noopener');
     }
 
     function showInfoModal(title, content) {
@@ -3381,7 +3440,7 @@
       const invoices=(state.invoices||[]).filter(i=>inRange(i.createdAtMs||i.date));
       const allOrders=state.orders||[], orders=allOrders.filter(o=>inRange(o.createdAtMs||o.date)), products=state.products||[];
       const gross=invoices.reduce((a,i)=>a+(Number(i.totalAmount)||0),0),gst=invoices.reduce((a,i)=>a+(Number(i.gstAmt)||0),0);
-      const paidOrders=orders.filter(o=>o.paymentVerified||o.billNo||/paid|complete|deliver/i.test(o.status||''));
+      const paidOrders=orders.filter(isOrderPaymentConfirmed);
       const stock=products.reduce((a,p)=>a+(Number(p.stock)||0),0), low=products.filter(p=>Number(p.stock)<=3).length;
       const kpis=[['Total Billing',anMoney(gross),'Bills in selected period'],['Invoices',invoices.length,'Generated bills'],['Orders',orders.length,'Orders by date'],['Paid / Verified Orders',paidOrders.length,'Current order records'],['Historical GST (Review)',anMoney(gst),'Legacy records only; not current GST collection'],['Available Stock',stock,'Units / keys in inventory']];
       document.getElementById('an-kpis').innerHTML=kpis.map((x,i)=>`<div class="card" style="margin:0;border-left:4px solid ${['#2563eb','#7c3aed','#0d9488','#16a34a','#d97706','#64748b'][i]};"><b style="font-size:20px;">${x[1]}</b><div style="font-weight:700;font-size:12px;">${x[0]}</div><small style="color:#64748b;">${x[2]}</small></div>`).join('');
@@ -3391,7 +3450,7 @@
       const prodMap={}; invoices.forEach(i=>{const k=i.product||'Unknown Product';prodMap[k]=(prodMap[k]||0)+(Number(i.qty)||1);});
       const top=Object.keys(prodMap).map(k=>({name:k,short:k,units:prodMap[k]})).sort((a,b)=>b.units-a.units).slice(0,8);
       document.getElementById('an-product-chart').innerHTML=anBarChart(top,'units','Products',false);
-      const statuses={Paid:0,Pending:0,Completed:0,Other:0};orders.forEach(o=>{const st=String(o.status||'').toLowerCase();if(o.paymentVerified||o.billNo||st.includes('paid'))statuses.Paid++;else if(st.includes('pending')||st.includes('unpaid'))statuses.Pending++;else if(st.includes('complete')||st.includes('deliver'))statuses.Completed++;else statuses.Other++;});
+      const statuses={Paid:0,Pending:0,Completed:0,Other:0};orders.forEach(o=>{const st=String(o.status||'').toLowerCase();if(isOrderPaymentConfirmed(o))statuses.Paid++;else if(st.includes('pending')||st.includes('unpaid')||st.includes('claimed')||st.includes('screenshot uploaded'))statuses.Pending++;else if(st.includes('complete')||st.includes('deliver'))statuses.Completed++;else statuses.Other++;});
       const total=Object.values(statuses).reduce((a,b)=>a+b,0);
       document.getElementById('an-payment-chart').innerHTML=total?Object.entries(statuses).map(([k,v])=>`<div style="margin:10px 0;"><div style="display:flex;justify-content:space-between;font-size:12px;"><span>${k}</span><b>${v} (${Math.round(v/total*100)}%)</b></div><div style="height:9px;background:#e2e8f0;border-radius:9px;overflow:hidden;"><div style="height:100%;width:${v/total*100}%;background:${({Paid:'#16a34a',Pending:'#f59e0b',Completed:'#2563eb',Other:'#94a3b8'})[k]};"></div></div></div>`).join(''):'<p style="color:#94a3b8;">No order records available.</p>';
       const stockRows=products.map(p=>({name:(p.brand?p.brand+' ':'')+p.name,short:p.brand||p.name,units:Number(p.stock)||0})).sort((a,b)=>b.units-a.units).slice(0,8);
@@ -3592,7 +3651,7 @@
 
     function orderStage(o) {
       const st = String(o.status || '').toLowerCase();
-      const paid = !!(o.paymentVerified || o.billNo) || st.startsWith('already paid');
+      const paid = isOrderPaymentConfirmed(o);
       const flow = { so: true, pay: paid, agt: !!o.assignedAgentId, bill: !!o.billNo, done: st.includes('completed') };
       const key = flow.done ? 'done' : flow.bill ? 'billed' : flow.agt ? 'assigned' : 'pending';
       return { flow, key };
@@ -3636,11 +3695,63 @@
           <td class="num"><strong>₹${Number(o.totalAmount) || 0}</strong></td>
           <td>${flowChips(x.flow)}<br><small style="color:#64748b;">${escapeHtml(o.status)}</small></td>
           <td><select onchange="assignAgentToOrder('${id}', this.value)">${agents}</select> <button type="button" class="btn-wa" onclick="shareOrderWithAgentWa('${id}')">📲</button></td>
-          <td>${o.paymentScreenshot ? `<button type="button" class="btn-blue" onclick="openOrderSsById('${id}','pay')">Pay SS</button>` : ''}${o.completionScreenshot ? `<button type="button" class="btn-green" onclick="openOrderSsById('${id}','done')">Proof</button>` : ''}</td>
-          <td><button type="button" class="btn-green" onclick="openBillCreateModal('${id}')">${o.billNo ? '🧾 ' + escapeHtml(o.billNo) : '✅ Make Bill'}</button></td>
+          <td>${o.paymentScreenshot ? `<button type="button" class="btn-blue" onclick="openOrderSsById('${id}','pay')">Pay SS</button>` : ''}${o.completionScreenshot ? `<button type="button" class="btn-green" onclick="openOrderSsById('${id}','done')">Proof</button>` : ''}${isOrderPaymentConfirmed(o) ? '<span style="display:inline-block;padding:4px 7px;border-radius:6px;background:#dcfce7;color:#166534;font-size:11px;font-weight:800;">PAID VERIFIED</span>' : `<button type="button" class="btn-green" style="margin-top:4px;" onclick="verifyOrderPayment('${id}')">Verify Paid</button>`}</td>
+          <td>
+            <button type="button" class="btn-green" onclick="openBillCreateModal('${id}')">${o.billNo ? '🧾 ' + escapeHtml(o.billNo) : '✅ Make Bill'}</button>
+            <button type="button" class="btn-red" style="margin-top:5px;" onclick="deleteOrderEntry('${id}')">🗑 Delete Entry</button>
+          </td>
         </tr>`;
       }).join('');
     }
+    async function deleteOrderEntry(orderId) {
+      const order = (state.orders || []).find(o => String(o.id) === String(orderId));
+      if (!order) {
+        alert('Order entry nahi mili. Live Orders list refresh karein.');
+        return;
+      }
+      if (!firebaseReady || !db || !auth || !auth.currentUser) {
+        alert('Delete karne ke liye Firebase Admin login aur live connection zaroori hai. Cloud record delete nahi hua.');
+        return;
+      }
+
+      const linkedBill = order.billNo
+        ? (state.invoices || []).find(inv => String(inv.billNo) === String(order.billNo))
+        : null;
+      const warning = [
+        'Kya aap is order entry ko permanently delete karna chahte hain?',
+        '',
+        'Order: ' + order.id,
+        'Customer: ' + (order.customerName || '—'),
+        'Product: ' + (order.productName || '—'),
+        '',
+        order.billNo
+          ? 'Is order ka bill ' + order.billNo + ' hai. Sales Receipts mein bill record SAFE rahega; sirf Live Orders entry delete hogi.'
+          : 'Is order ke saath issued bill nahi mila.',
+        'Inventory quantity automatically restore nahi hogi.',
+        '',
+        'Ye action undo nahi kiya ja sakta.'
+      ].join('\n');
+      if (!confirm(warning)) return;
+
+      try {
+        await db.collection('orders').doc(String(order.id)).delete();
+        state.orders = (state.orders || []).filter(o => String(o.id) !== String(order.id));
+        saveLocalState();
+        renderLiveOrdersTable();
+        if (document.getElementById('admin-analytics') &&
+            !document.getElementById('admin-analytics').classList.contains('hidden')) {
+          renderAnalytics();
+        }
+        alert(linkedBill
+          ? 'Order entry delete ho gayi. Issued bill Sales Receipts mein safe hai.'
+          : 'Order entry Firebase se delete ho gayi.');
+      } catch (err) {
+        console.error('Order delete failed:', err);
+        alert('Order delete nahi hui. Firebase Firestore Rules mein Admin delete permission check karein. Error: ' +
+          (err.message || 'Unknown error'));
+      }
+    }
+
     function exportOrdersExcel() {
       const rows = state.orders.map(o => ({ OrderNo: o.id, Date: o.date, Customer: o.customerName, Mobile: o.phone, Product: o.productName, VAN: o.van, Amount: Number(o.totalAmount) || 0, Txn: o.txnId, Status: o.status, Agent: (state.agents.find(a => a.id === o.assignedAgentId) || {}).name || '', BillNo: o.billNo || '' }));
       const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Orders'); XLSX.writeFile(wb, 'SAN_INFOTECH_Orders.xlsx');
@@ -3651,6 +3762,86 @@
       if (!o) return;
       if (kind === 'pay' && o.paymentScreenshot) openScreenshotModal(o.paymentScreenshot, `Payment Screenshot — ${o.id}`);
       if (kind === 'done' && o.completionScreenshot) openScreenshotModal(o.completionScreenshot, `Installation Proof — ${o.id}`);
+    }
+
+    async function verifyOrderPayment(orderId) {
+      const order = (state.orders || []).find(x => String(x.id) === String(orderId));
+      if (!order) { alert('Order record nahi mila.'); return; }
+      if (isOrderPaymentConfirmed(order)) { alert('Is order ka payment pehle se verified hai.'); return; }
+      if (!firebaseReady || !db || !auth || !auth.currentUser) {
+        alert('Payment verification ke liye Firebase Admin login aur live connection zaroori hai. Payment status Pending hi rahega.');
+        return;
+      }
+      const ok = confirm(
+        'Payment verify karne se pehle apne bank / UPI app mein actual settlement check karein.\n\n' +
+        'Order: ' + order.id + '\nAmount: ₹' + (Number(order.totalAmount) || 0) + '\n' +
+        'Txn ID: ' + (order.txnId || 'Not provided') + '\n\n' +
+        'Kya aapne payment apne bank / UPI account mein receive hona independently confirm kar liya hai?'
+      );
+      if (!ok) return;
+
+      const verifiedAt = Date.now();
+      const update = {
+        paymentVerified: true,
+        paymentVerifiedByAdmin: true,
+        paymentStatus: 'received',
+        paymentVerifiedAtMs: verifiedAt,
+        paymentVerifiedBy: auth.currentUser.email || 'Firebase Admin'
+      };
+      try {
+        const orderRef = db.collection('orders').doc(order.id);
+        const invoiceRef = order.billNo ? db.collection('invoices').doc(order.billNo) : null;
+        let invoiceExists = false;
+        await db.runTransaction(async tx => {
+          const freshOrderSnap = await tx.get(orderRef);
+          if (!freshOrderSnap.exists) throw new Error('Order Firestore record nahi mila.');
+          const freshOrder = freshOrderSnap.data() || {};
+          if (freshOrder.paymentVerified || freshOrder.paymentVerifiedByAdmin || String(freshOrder.paymentStatus || '').toLowerCase() === 'received') {
+            throw new Error('Payment kisi dusre admin action se pehle hi verify ho chuka hai. Refresh karein.');
+          }
+          let freshInvoiceSnap = null;
+          if (invoiceRef) freshInvoiceSnap = await tx.get(invoiceRef);
+          invoiceExists = !!(freshInvoiceSnap && freshInvoiceSnap.exists);
+
+          const freshStatus = String(freshOrder.status || '');
+          const orderUpdate = { ...update };
+          if (/unpaid|payment pending|pending admin verification|pending admin verify|payment screenshot uploaded|payment claimed/i.test(freshStatus)) {
+            orderUpdate.status = freshOrder.billNo ? 'Billed — Payment Verified' : 'Payment Verified';
+          }
+          tx.set(orderRef, orderUpdate, { merge: true });
+          if (invoiceExists) {
+            tx.set(invoiceRef, {
+              paymentStatus: 'received',
+              paymentVerifiedByAdmin: true,
+              paymentVerifiedAtMs: verifiedAt,
+              paymentVerifiedBy: update.paymentVerifiedBy
+            }, { merge: true });
+          }
+        });
+        Object.assign(order, update);
+        if (/unpaid|payment pending|pending admin verification|pending admin verify|payment screenshot uploaded|payment claimed/i.test(String(order.status || ''))) {
+          order.status = order.billNo ? 'Billed — Payment Verified' : 'Payment Verified';
+        }
+        if (invoiceExists) {
+          const linkedInvoice = (state.invoices || []).find(x => x.billNo === order.billNo);
+          if (linkedInvoice) {
+            linkedInvoice.paymentStatus = 'received';
+            linkedInvoice.paymentVerifiedByAdmin = true;
+            linkedInvoice.paymentVerifiedAtMs = verifiedAt;
+            linkedInvoice.paymentVerifiedBy = update.paymentVerifiedBy;
+          }
+        }
+        saveLocalState();
+        renderLiveOrdersTable();
+        if (document.getElementById('admin-analytics') && !document.getElementById('admin-analytics').classList.contains('hidden')) renderAnalytics();
+        if (invoiceExists && window.activeReceiptBillNo === order.billNo) renderInvoiceSheet(order.billNo);
+        alert(invoiceExists
+          ? 'Payment verified. Order aur linked receipt dono Firebase mein update ho gaye.'
+          : 'Payment verified and saved to Firebase. Is order ka linked receipt record nahi mila.');
+      } catch (err) {
+        console.error('Payment verification save failed:', err);
+        alert('Firebase par verification save nahi hui. Order Pending hi rahega. Error: ' + (err.message || 'Unknown error'));
+      }
     }
 
     async function assignAgentToOrder(orderId, agentId) {
@@ -3669,7 +3860,7 @@
       if (!ag) return;
       const msg = `*New Installation Job (${o.id})*\nCustomer: ${o.customerName}\nMobile: ${o.phone}\nAddress: ${o.address}\nProduct: ${o.productName} (VAN: ${o.van})\nMode: ${o.installMode}`;
       const cleanPhone = (ag.phone || '').replace(/\D/g, '');
-      window.open(`https://wa.me/${cleanPhone.length===10?'91'+cleanPhone:cleanPhone}?text=${encodeURIComponent(msg)}`, '_blank');
+      window.open(`https://api.whatsapp.com/send?phone=${cleanPhone.length===10?'91'+cleanPhone:cleanPhone}&text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
     }
 
     // Retail POS cart: multiple line items, scanner-friendly barcode/VAN entry.
@@ -3735,7 +3926,7 @@
       if (document.getElementById('b-cust-gstin')) document.getElementById('b-cust-gstin').value = '';
       onBillTypeChange();
       document.getElementById('b-payment-method').value = 'UPI';
-      document.getElementById('b-payment-status').value = o.paymentVerified ? 'received' : 'pending';
+      document.getElementById('b-payment-status').value = isOrderPaymentConfirmed(o) ? 'received' : 'pending';
       document.getElementById('b-key').value = '';
       document.getElementById('b-note').value = '';
       clearBillingVoucher();
@@ -3811,7 +4002,7 @@
         const printWidth = document.getElementById('b-print-width')?.value || '80';
         const paymentMethod = document.getElementById('b-payment-method')?.value || 'Other';
         const selectedPaymentStatus = document.getElementById('b-payment-status')?.value || 'pending';
-        const paymentStatus = order?.paymentVerified ? 'received' : selectedPaymentStatus;
+        const paymentStatus = isOrderPaymentConfirmed(order) ? 'received' : selectedPaymentStatus;
         const now = new Date();
         const renewalDate = new Date(now);
         renewalDate.setFullYear(renewalDate.getFullYear() + (Number(document.getElementById('b-years').value) || 1));
@@ -3837,7 +4028,7 @@
           amountWords: numberToIndianWords(finalAmount),
           productKey: document.getElementById('b-key').value.trim(),
           paymentMethod, paymentStatus,
-          paymentVerifiedByAdmin: paymentStatus === 'received' && !order?.paymentVerified,
+          paymentVerifiedByAdmin: paymentStatus === 'received' && (!!order?.paymentVerifiedByAdmin || !order?.paymentVerified),
           txnId: document.getElementById('b-txn').value.trim(),
           note: document.getElementById('b-note').value.trim(), renewalDate: renewalDateStr,
           receiptBusiness: {
@@ -3880,6 +4071,10 @@
 
         if (order) {
           order.billNo = receiptNo;
+          order.paymentStatus = paymentStatus;
+          order.paymentMethod = paymentMethod;
+          order.paymentVerifiedByAdmin = paymentStatus === 'received' && (!!order.paymentVerifiedByAdmin || !order.paymentVerified);
+          if (inv.txnId) order.txnId = inv.txnId;
           if (!String(order.status || '').toLowerCase().includes('completed')) {
             order.status = paymentStatus === 'received'
               ? (order.paymentVerified ? 'Payment Verified & Billed' : 'Payment Manually Confirmed & Billed')
@@ -3911,9 +4106,41 @@
       }
     }
 
+    // Receipt list filter — shared by the Sales Receipts table and Excel export.
+    // This function was missing, causing a post-save ReferenceError after the
+    // Firestore receipt transaction had already completed.
+    window.invPeriodList = function invPeriodList() {
+      const invoices = Array.isArray(state.invoices) ? state.invoices : [];
+      const period = document.getElementById('inv-period')?.value || '';
+      const query = String(document.getElementById('invoice-search-input')?.value || '').trim().toLowerCase();
+      const now = new Date();
+      const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+      const tomorrowStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime();
+      const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+
+      return invoices.filter(inv => {
+        const stamp = Number(inv.createdAtMs) || Date.parse(inv.dateTime || inv.date || '');
+        if (period === 'today' && (!Number.isFinite(stamp) || stamp < todayStart || stamp >= tomorrowStart)) return false;
+        if (period === 'month' && (!Number.isFinite(stamp) || stamp < monthStart || stamp >= tomorrowStart)) return false;
+        if (query) {
+          const haystack = [
+            inv.billNo, inv.receiptNo, inv.customerName, inv.phone,
+            inv.product, inv.van, inv.txnId
+          ].map(v => String(v == null ? '' : v).toLowerCase()).join(' ');
+          if (!haystack.includes(query)) return false;
+        }
+        return true;
+      }).sort((a, b) => {
+        const at = Number(a.createdAtMs) || Date.parse(a.dateTime || a.date || '') || 0;
+        const bt = Number(b.createdAtMs) || Date.parse(b.dateTime || b.date || '') || 0;
+        return bt - at;
+      });
+    }
+
     function renderInvoicesTable() {
       const tb = document.getElementById('admin-invoices-table');
-      const list = invPeriodList();
+      if (!tb) return;
+      const list = window.invPeriodList();
       const gross = list.reduce((t, i) => t + (Number(i.totalAmount) || 0), 0);
       const gst = list.reduce((t, i) => t + (Number(i.gstAmt) || 0), 0);
       const kp = document.getElementById('inv-kpis');
@@ -3939,7 +4166,7 @@
       }).join('') + `<tr class="sap-total"><td colspan="5">TOTAL (${list.length} docs)</td><td class="num">₹${gross - gst}</td><td class="num">₹${gst}</td><td class="num">₹${gross}</td><td colspan="2"></td></tr>`;
     }
     function exportBillingExcel() {
-      const rows = invPeriodList().map(i => ({ ReceiptNo: i.receiptNo || i.billNo, Date: i.dateTime || i.date, Customer: i.customerName, Mobile: i.phone, Product: i.product, BrandModel: i.brandModel || '', Qty: i.qty, UnitPrice: i.unitPrice ?? i.baseRate, Subtotal: i.subtotal ?? i.totalAmount, Discount: i.discountAmount || 0, GST: Number(i.gstAmt) || 0, FinalAmount: Number(i.finalAmount ?? i.totalAmount) || 0, PaymentMethod: i.paymentMethod || '', PaymentStatus: i.paymentStatus || '', Txn: i.txnId, HistoricalGSTReview: i.billingType === 'gst' ? 'REVIEW' : '', Renewal: i.renewalDate }));
+      const rows = window.invPeriodList().map(i => ({ ReceiptNo: i.receiptNo || i.billNo, Date: i.dateTime || i.date, Customer: i.customerName, Mobile: i.phone, Product: i.product, BrandModel: i.brandModel || '', Qty: i.qty, UnitPrice: i.unitPrice ?? i.baseRate, Subtotal: i.subtotal ?? i.totalAmount, Discount: i.discountAmount || 0, GST: Number(i.gstAmt) || 0, FinalAmount: Number(i.finalAmount ?? i.totalAmount) || 0, PaymentMethod: i.paymentMethod || '', PaymentStatus: i.paymentStatus || '', Txn: i.txnId, HistoricalGSTReview: i.billingType === 'gst' ? 'REVIEW' : '', Renewal: i.renewalDate }));
       const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Billing'); XLSX.writeFile(wb, 'SAN_INFOTECH_Sales_Receipts.xlsx');
     }
 
@@ -3953,7 +4180,7 @@
     }
 
     function openBillDownloadModalForBill(billNo) {
-      const inv = state.invoices.find(x => x.billNo === billNo);
+      const inv = (Array.isArray(state.invoices) ? state.invoices : []).find(x => x.billNo === billNo);
       document.getElementById('bill-download-modal').classList.add('active');
       document.getElementById('bill-search-results').innerHTML = '';
       if (inv) renderInvoiceSheet(inv.billNo);
@@ -3966,7 +4193,7 @@
         alert('Privacy ke liye Bill Number aur registered 10-digit Mobile Number dono enter karein.');
         return;
       }
-      const matches = state.invoices.filter(i => {
+      const matches = (Array.isArray(state.invoices) ? state.invoices : []).filter(i => {
         const bOk = !billQ || (i.billNo || '').toLowerCase() === billQ;
         const mOk = !mobQ || (i.phone || '').replace(/\D/g, '').endsWith(mobQ.slice(-10));
         return bOk && mOk && (billQ || mobQ.length >= 10);
@@ -4066,7 +4293,7 @@
         const ph = (inv.phone || '').replace(/\D/g, '');
         const target = ph.length === 10 ? '91' + ph : ph;
         if (!target) { alert('Customer mobile number is missing.'); return; }
-        window.open(`https://wa.me/${target}?text=${encodeURIComponent(msg)}`, '_blank');
+        window.open(`https://api.whatsapp.com/send?phone=${target}&text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
       };
       document.getElementById('bill-share-pdf-wa-btn').onclick = () => shareInvoicePdfWhatsApp(inv.billNo);
       document.getElementById('bill-send-email-btn').onclick = () => {
@@ -4318,7 +4545,7 @@
         document.body.appendChild(a); a.click(); a.remove();
         const digits = String(inv.phone || '').replace(/\D/g, '');
         const target = digits.length === 10 ? '91' + digits : digits;
-        const waUrl = `https://wa.me/${target}?text=${encodeURIComponent(message + ' Please find the downloaded PDF attached.')}`;
+        const waUrl = `https://api.whatsapp.com/send?phone=${target}&text=${encodeURIComponent(message + ' Please find the downloaded PDF attached.')}`;
         if (waTab && !waTab.closed) waTab.location.href = waUrl;
         else window.open(waUrl, '_blank');
         setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
