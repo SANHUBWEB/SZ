@@ -1168,7 +1168,7 @@
               <div class="form-group"><label>UPI Payee / Account Name (QR par dikhega) *</label><input id="set-upi-name" placeholder="SANZONE INFOTECH"></div>
               <div class="form-group"><label>Online Desk Installation Charge (₹)</label><input id="set-install-online" type="number" value="299"></div>
               <div class="form-group"><label>Expert Visit Installation Charge (₹)</label><input id="set-install-visit" type="number" value="400"></div>
-              <div class="form-group"><label>GST Rate (locked)</label><input id="set-gst-rate" type="number" value="0" disabled><small>GST is disabled for SANZONE INFOTECH in current configuration.</small></div>
+              <div class="form-group"><label>GST Rate (locked)</label><input id="set-gst-rate" type="number" value="0" disabled><small>Tax rate is selected separately on each GST bill. This setting does not calculate tax.</small></div>
             </div>
             <div class="form-group" style="margin-top:12px;">
               <label>Terms & Conditions (Printed on every Bill)</label>
@@ -1213,13 +1213,13 @@
 
           <div class="card" id="enterprise-billing-settings">
             <h3>🏢 SANZONE INFOTECH — Enterprise Billing Settings</h3>
-            <p style="font-size:12px;color:#64748b;margin-bottom:12px;">Current configuration: Non-GST sales receipts only, configurable stock deduction and Admin + Staff access mode.</p>
+            <p style="font-size:12px;color:#64748b;margin-bottom:12px;">Default billing mode is Non-GST. Admin can choose GST Tax Invoice or Non-GST Sales Receipt for each bill.</p>
             <div class="form-grid">
               <div class="form-group"><label>Thermal Printer</label>
                 <select id="ent-printer"><option value="both">Both 58mm + 80mm</option><option value="58">58mm only</option><option value="80">80mm only</option></select>
               </div>
-              <div class="form-group"><label>Billing Type</label>
-                <select id="ent-billing-mode" disabled><option value="non-gst" selected>Non-GST Sales Receipt (GST disabled)</option></select>
+              <div class="form-group"><label>Default Billing Type</label>
+                <select id="ent-billing-mode"><option value="non-gst" selected>Non-GST Sales Receipt</option><option value="gst">GST Tax Invoice</option></select>
               </div>
               <div class="form-group"><label>Stock Deduction Mode</label>
                 <select id="ent-stock-mode"><option value="auto">Automatic — final bill par stock minus</option><option value="approval">Admin approval required</option></select>
@@ -1228,7 +1228,7 @@
                 <select id="ent-users-mode"><option value="staff">Admin + Multiple Staff</option><option value="owner">Only Owner / Admin</option></select>
               </div>
             </div>
-            <p style="font-size:11px;color:#a16207;margin:8px 0;">GST is locked OFF. No GSTIN is stored or printed. This software setting is not a legal certification; confirm tax treatment and registration obligations with your CA.</p>
+            <p style="font-size:11px;color:#a16207;margin:8px 0;">Default is Non-GST. GST Tax Invoice option requires a valid seller GSTIN in Receipt Profile. Confirm applicable tax rate and invoice requirements with your CA.</p>
             <p style="font-size:11px;color:#64748b;margin:8px 0;">Staff access requires staff accounts and role permissions to be provisioned in Firebase Authentication / Firestore Security Rules. This preference alone does not create login accounts.</p>
             <button type="button" class="btn-blue" onclick="saveEnterpriseBillingSettings()">Save Enterprise Settings</button>
             <span id="ent-settings-status" style="font-size:12px;color:#16803c;margin-left:8px;" role="status"></span>
@@ -1242,20 +1242,21 @@
 
           <div class="card" id="non-gst-receipt-settings">
             <h3>🧾 SANZONE INFOTECH — Sales Receipt Profile</h3>
-            <p style="font-size:12px;color:#64748b;margin-bottom:12px;">These details appear on new Non-GST Sales Receipts. GSTIN is intentionally unavailable while GST registration is inactive.</p>
+            <p style="font-size:12px;color:#64748b;margin-bottom:12px;">Business details printed on receipts and GST Tax Invoices. Enter GSTIN only if your business is GST-registered.</p>
             <div class="form-grid">
               <div class="form-group"><label>Business Name</label><input id="receipt-business-name" value="SANZONE INFOTECH"></div>
               <div class="form-group"><label>Business Address</label><textarea id="receipt-address" rows="2" placeholder="Enter complete business address"></textarea></div>
               <div class="form-group"><label>Contact Number</label><input id="receipt-phone" placeholder="Business contact number"></div>
               <div class="form-group"><label>Email</label><input id="receipt-email" type="email" placeholder="Business email"></div>
+              <div class="form-group"><label>Seller GSTIN (for GST bills)</label><input id="receipt-gstin" maxlength="15" placeholder="15-character GSTIN" style="text-transform:uppercase"></div>
               <div class="form-group"><label>Logo URL (optional)</label><input id="receipt-logo-url" type="url" placeholder="https://..."><input id="receipt-logo-file" type="file" accept="image/*" onchange="uploadReceiptLogo(event)" style="margin-top:6px;"><small>Upload requires Firebase Storage; URL can also be entered manually.</small></div>
               <div class="form-group"><label>Receipt Footer</label><textarea id="receipt-footer" rows="2" placeholder="Thank you for your business."></textarea></div>
               <div class="form-group"><label>Bank Details (optional)</label><textarea id="receipt-bank-details" rows="2"></textarea></div>
               <div class="form-group"><label>Bank / UPI Payment Details (optional)</label><textarea id="receipt-upi-details" rows="2"></textarea></div>
             </div>
             <div style="margin:10px 0;padding:10px;border:1px solid #e5e7eb;border-radius:8px;background:#f8fafc;font-size:12px;">
-              <b>GST Status:</b> Not registered / GST not charged in this software configuration.<br>
-              <b>GSTIN:</b> Blank and hidden. <b>GST Tax Invoice:</b> Disabled.
+              <b>GST Status:</b> GST billing is optional and must be used only when registered.<br>
+              <b>GSTIN:</b> Enter above to enable GST Tax Invoice. Non-GST receipts remain available.
             </div>
             <button type="button" class="btn-blue" onclick="saveReceiptProfileSettings()">Save Receipt Profile</button>
             <span id="receipt-profile-status" role="status" style="font-size:12px;color:#16803c;margin-left:8px;"></span>
@@ -1561,7 +1562,7 @@
   <div class="modal" id="bill-create-modal">
     <div class="modal-content">
       <div class="modal-header">
-        <h3>🧾 Generate SANZONE INFOTECH Sales Receipt</h3>
+        <h3>🧾 Generate SANZONE INFOTECH Bill</h3>
         <button type="button" class="close-btn" onclick="closeModal('bill-create-modal')">×</button>
       </div>
       <form onsubmit="finalizeAndSaveBill(event)">
@@ -1592,8 +1593,10 @@
           <input type="hidden" id="b-qty" value="1"><input type="hidden" id="b-rate" value="0">
           <input type="hidden" id="b-discount" value="0"><input type="hidden" id="b-brand-model">
           <div class="form-group" style="grid-column:1/-1"><label>Product License Key (optional for software orders)</label><input id="b-key" placeholder="XXXX-XXXX-XXXX-XXXX"></div>
-          <div class="form-group"><label>Billing Type</label><select id="b-billing-type" disabled><option value="non-gst" selected>Non-GST Sales Receipt</option></select></div>
-          <div class="form-group"><label>GST %</label><input id="b-gst" type="number" min="0" value="0" disabled></div>
+          <div class="form-group"><label>Billing Type</label><select id="b-billing-type" onchange="onBillTypeChange()"><option value="non-gst" selected>Non-GST Sales Receipt</option><option value="gst">GST Tax Invoice</option></select></div>
+          <div class="form-group" id="bill-gst-rate-wrap" style="display:none"><label>GST Rate (%)</label><select id="b-gst" onchange="onBillTypeChange()"><option value="5">5%</option><option value="12">12%</option><option value="18" selected>18%</option><option value="28">28%</option></select></div>
+          <div class="form-group" id="bill-gst-supply-wrap" style="display:none"><label>GST Type</label><select id="b-gst-supply"><option value="intra">Within State — CGST + SGST</option><option value="inter">Other State — IGST</option></select></div>
+          <div class="form-group" id="bill-buyer-gstin-wrap" style="display:none"><label>Customer GSTIN (optional)</label><input id="b-cust-gstin" maxlength="15" placeholder="Customer GSTIN for B2B invoice" style="text-transform:uppercase"></div>
           <div class="form-group"><label>Payment Method</label><select id="b-payment-method"><option value="UPI">UPI</option><option value="Cash">Cash</option><option value="Card">Card</option><option value="Bank Transfer">Bank Transfer</option><option value="Other">Other</option></select></div>
           <div class="form-group"><label>Payment Status (admin-confirmed)</label><select id="b-payment-status"><option value="pending">Pending / Not verified</option><option value="received">Received — manually verified by admin</option></select></div>
           <div class="form-group"><label>Thermal Print Width</label><select id="b-print-width"><option value="80">80mm</option><option value="58">58mm</option></select></div>
@@ -1601,7 +1604,7 @@
           <div class="form-group"><label>Transaction ID (if applicable)</label><input id="b-txn" placeholder="UPI Ref / Txn ID"></div>
         </div>
         <div class="form-group" style="margin-top:10px;"><label>Customer Note (Bill par dikhega)</label><textarea id="b-note" placeholder="e.g. 1 Year Free Remote Support Included"></textarea></div>
-        <button type="submit" class="btn" style="width:100%;margin-top:12px;padding:12px;">Save Sales Receipt</button>
+        <button type="submit" class="btn" style="width:100%;margin-top:12px;padding:12px;">Save Bill</button>
       </form>
     </div>
   </div>
@@ -1751,6 +1754,12 @@
     let storage = null;
     let firebaseReady = false;
     let currentAuthRole = null; // 'admin' | 'agent'
+    let adminRealtimeUnsubs = [];
+
+    function stopAdminRealtimeListeners() {
+      adminRealtimeUnsubs.forEach(unsub => { try { unsub(); } catch (e) {} });
+      adminRealtimeUnsubs = [];
+    }
 
     // ================= DEFAULT & LOCAL STATE =================
     const STORE_KEY = 'omsai_erp_v5';
@@ -1801,7 +1810,7 @@
         installVisit: 400,
         gstRate: 0,
         enterprise: { printer: 'both', billingMode: 'non-gst', stockMode: 'auto', usersMode: 'staff' },
-        receiptProfile: { businessName: 'SANZONE INFOTECH', address: '', phone: '', email: '', logoUrl: '', footer: 'Thank you for your business.', bankDetails: '', upiDetails: '' },
+        receiptProfile: { businessName: 'SANZONE INFOTECH', address: '', phone: '', email: '', gstin: '', logoUrl: '', footer: 'Thank you for your business.', bankDetails: '', upiDetails: '' },
         terms: '1. Genuine digital license key once delivered/activated is non-refundable.\n2. Renewal reminder date is printed above for uninterrupted protection.\n3. Free remote support valid during active subscription period.',
         waTemplate: 'Hello *{name}*,\nThank you for shopping with *SANZONE INFOTECH*!\n\n*Bill No:* {billNo}\n*Product:* {product} (VAN: {van})\n*License Key:* `{key}`\n*Transaction ID:* {txn}\n*Total Paid:* ₹{total}\n*Renewal Date:* *{renewal}*\n*Note:* {note}\n\nDownload your PDF Bill anytime on our website!',
         emailTemplate: 'Dear {name},\n\nThank you for your purchase. Please find your license & invoice details below:\n\nBill Number: {billNo}\nProduct: {product} (VAN: {van})\nActivation Key: {key}\nTransaction ID: {txn}\nTotal Paid: Rs. {total}\nRenewal Date: {renewal}\nNote: {note}\n\nRegards,\nSANZONE INFOTECH',
@@ -1891,18 +1900,18 @@
       state.settings.paymentModes = { razorpay: false, upiManual: true, ...(state.settings.paymentModes || {}) };
       state.settings.fields.businessName = state.settings.fields.businessName || { label: 'Business Name', value: 'SANZONE INFOTECH', show: true };
       if (!state.settings.fields.businessName.value || /^om\s*sai\s*enterprises$/i.test(state.settings.fields.businessName.value.trim())) state.settings.fields.businessName.value = 'SANZONE INFOTECH';
-      state.settings.fields.gst = { ...(state.settings.fields.gst || {}), label: 'GSTIN', value: '', show: false };
+      state.settings.fields.gst = { ...(state.settings.fields.gst || {}), label: 'GSTIN', show: false };
       state.settings.fields.udyam = { ...(state.settings.fields.udyam || {}), label: 'Udyam', value: '', show: false };
       if (state.settings.fields.location && state.settings.fields.location.value === 'Navi Mumbai, Maharashtra, India') state.settings.fields.location.value = '';
       if (state.settings.fields.email && state.settings.fields.email.value === 'support@omsaienterprises.in') state.settings.fields.email.value = '';
       if (state.settings.fields.altNumber && state.settings.fields.altNumber.value === '+91 9653435223') state.settings.fields.altNumber.value = '';
       if (state.settings.fields.website && state.settings.fields.website.value === 'www.omsaienterprises.in') { state.settings.fields.website.value = ''; state.settings.fields.website.show = false; }
       if (state.settings.fields.tollFree && state.settings.fields.tollFree.value === '1800-123-4567') { state.settings.fields.tollFree.value = ''; state.settings.fields.tollFree.show = false; }
-      state.settings.gstRate = 0;
-      state.settings.enterprise = { printer: 'both', stockMode: 'auto', usersMode: 'staff', ...(state.settings.enterprise || {}), billingMode: 'non-gst' };
+      state.settings.gstRate = Number(state.settings.gstRate) || 18;
+      state.settings.enterprise = { printer: 'both', stockMode: 'auto', usersMode: 'staff', ...(state.settings.enterprise || {}), billingMode: state.settings.enterprise?.billingMode === 'gst' ? 'gst' : 'non-gst' };
       state.settings.receiptProfile = {
         businessName: 'SANZONE INFOTECH', address: '', phone: '', email: '', logoUrl: '',
-        footer: 'Thank you for your business.', bankDetails: '', upiDetails: '',
+        footer: 'Thank you for your business.', bankDetails: '', upiDetails: '', gstin: '',
         ...(state.settings.receiptProfile || {})
       };
       if (!state.settings.receiptProfile.businessName || /^om\s*sai\s*enterprises$/i.test(state.settings.receiptProfile.businessName.trim())) state.settings.receiptProfile.businessName = 'SANZONE INFOTECH';
@@ -1940,15 +1949,21 @@
         auth = firebase.auth();
         storage = firebase.storage();
         firebaseReady = true;
-        setSyncBadge('Firebase Firestore Connected (shop1-7022a)', true);
+        setSyncBadge('Firebase connected — checking sign-in…', true);
         startRealtimeListeners();
 
-        // S2-style Firebase login behavior: any valid Firebase email/password
-        // account is accepted for the Admin portal. SZ's other modules remain unchanged.
+        // S2-style login: Firebase email/password controls the Admin session.
+        // Admin-only collection listeners start only AFTER Auth resolves, avoiding
+        // permission-denied listeners being created before sign-in completes.
         auth.onAuthStateChanged((user) => {
+          stopAdminRealtimeListeners();
           currentAuthRole = user ? 'admin' : null;
           if (user) {
+            setSyncBadge('Firebase connected — Admin signed in', true);
+            startAdminRealtimeListeners();
             setTimeout(() => v14MigrateLegacyImagesToStorage().catch(e => console.warn('V14 image migration:', e)), 1200);
+          } else {
+            setSyncBadge('Firebase connected — sign in for Admin orders & billing', true);
           }
         });
       } catch (e) {
@@ -2009,8 +2024,15 @@
         }
       }, (err) => console.warn('Media snapshot:', err));
 
-      // 4. Orders Collection (Individual docs so no full-state overwrite)
-      db.collection('orders').orderBy('createdAtMs', 'desc').limit(100).onSnapshot((snap) => {
+    }
+
+    // Private business data listeners. Never start these until Firebase Auth
+    // has confirmed a signed-in session.
+    function startAdminRealtimeListeners() {
+      if (!firebaseReady || !db || !auth || !auth.currentUser) return;
+      stopAdminRealtimeListeners();
+
+      adminRealtimeUnsubs.push(db.collection('orders').orderBy('createdAtMs', 'desc').limit(100).onSnapshot((snap) => {
         const list = [];
         snap.forEach(doc => list.push({ id: doc.id, ...doc.data() }));
         state.orders = list;
@@ -2018,20 +2040,24 @@
         updatePendingPaymentBanner();
         if (!document.getElementById('admin-view').classList.contains('hidden')) renderLiveOrdersTable();
         if (!document.getElementById('agent-view').classList.contains('hidden')) renderAgentPortal();
-        if (!document.getElementById('customer-history-modal').classList.contains('active') === false) renderCustomerHistoryList();
-      }, (err) => console.warn('Orders snapshot:', err));
+        if (document.getElementById('customer-history-modal').classList.contains('active')) renderCustomerHistoryList();
+      }, (err) => {
+        console.warn('Orders sync failed:', err.code || err.message);
+        setSyncBadge('Orders sync blocked — check Firestore Rules', false);
+      }));
 
-      // 5. Invoices Collection
-      db.collection('invoices').orderBy('createdAtMs', 'desc').limit(200).onSnapshot((snap) => {
+      adminRealtimeUnsubs.push(db.collection('invoices').orderBy('createdAtMs', 'desc').limit(200).onSnapshot((snap) => {
         const list = [];
         snap.forEach(doc => list.push({ docId: doc.id, ...doc.data() }));
         state.invoices = list;
         saveLocalState();
         if (!document.getElementById('admin-view').classList.contains('hidden')) renderInvoicesTable();
-      }, (err) => console.warn('Invoices snapshot:', err));
+      }, (err) => {
+        console.warn('Invoices sync failed:', err.code || err.message);
+        setSyncBadge('Billing sync blocked — check Firestore Rules', false);
+      }));
 
-      // 6. Agents Collection
-      db.collection('agents').onSnapshot((snap) => {
+      adminRealtimeUnsubs.push(db.collection('agents').onSnapshot((snap) => {
         const list = [];
         snap.forEach(doc => list.push({ id: doc.id, ...doc.data() }));
         state.agents = list;
@@ -2040,7 +2066,10 @@
           renderAgentsTable();
           renderLiveOrdersTable();
         }
-      }, (err) => console.warn('Agents snapshot:', err));
+      }, (err) => {
+        console.warn('Agents sync failed:', err.code || err.message);
+        setSyncBadge('Agent sync blocked — check Firestore Rules', false);
+      }));
     }
 
     async function pushCatalogAndConfigToCloud(showMsg = false) {
@@ -2250,6 +2279,7 @@
     async function logout() {
       if (currentAuthRole) advancedAudit('Logout', currentAuthRole);
       currentAuthRole = null;
+      stopAdminRealtimeListeners();
       if (firebaseReady && auth && auth.currentUser) {
         try { await auth.signOut(); } catch (e) {}
       }
@@ -3694,15 +3724,16 @@
       document.getElementById('b-van').value = o.van;
       document.getElementById('b-qty').value = 1;
       document.getElementById('b-rate').value = o.totalAmount;
-      document.getElementById('b-gst').value = 0;
+      document.getElementById('b-gst').value = 18;
       document.getElementById('b-discount').value = 0;
       document.getElementById('b-brand-model').value = '';
       document.getElementById('b-years').value = o.years || '1';
       document.getElementById('b-txn').value = o.txnId || '';
       document.getElementById('b-discount').value = 0;
       document.getElementById('b-brand-model').value = '';
-      document.getElementById('b-billing-type').value = 'non-gst';
-      document.getElementById('b-billing-type').disabled = true;
+      document.getElementById('b-billing-type').value = (state.settings.enterprise?.billingMode === 'gst' && state.settings.receiptProfile?.gstin) ? 'gst' : 'non-gst';
+      if (document.getElementById('b-cust-gstin')) document.getElementById('b-cust-gstin').value = '';
+      onBillTypeChange();
       document.getElementById('b-payment-method').value = 'UPI';
       document.getElementById('b-payment-status').value = o.paymentVerified ? 'received' : 'pending';
       document.getElementById('b-key').value = '';
@@ -3718,12 +3749,13 @@
       document.getElementById('b-van').value = String(Math.floor(100000 + Math.random() * 900000));
       document.getElementById('b-qty').value = 1;
       document.getElementById('b-rate').value = 999;
-      document.getElementById('b-gst').value = 0;
+      document.getElementById('b-gst').value = 18;
       document.getElementById('b-discount').value = 0;
       document.getElementById('b-brand-model').value = '';
       const ent = state.settings.enterprise || { printer: 'both', billingMode: 'non-gst' };
-      document.getElementById('b-billing-type').value = 'non-gst';
-      document.getElementById('b-billing-type').disabled = true;
+      document.getElementById('b-billing-type').value = (state.settings.enterprise?.billingMode === 'gst' && state.settings.receiptProfile?.gstin) ? 'gst' : 'non-gst';
+      if (document.getElementById('b-cust-gstin')) document.getElementById('b-cust-gstin').value = '';
+      onBillTypeChange();
       document.getElementById('b-payment-method').value = 'UPI';
       document.getElementById('b-payment-status').value = 'pending';
       document.getElementById('b-print-width').value = ent.printer === '58' ? '58' : '80';
@@ -3740,7 +3772,6 @@
       let receiptSaved = false;
       let createdReceiptNo = '';
       try {
-        enforceNonGstConfig();
         const orderId = document.getElementById('bill-order-id').value;
         const order = orderId ? (state.orders || []).find(x => x.id === orderId) : null;
         const lineItems = collectBillingLines();
@@ -3763,7 +3794,20 @@
           voucherRecord={id:voucher.id,code:voucher.code,type:voucher.type,discountAmount:Number(voucherDiscountAmount.toFixed(2)),note:voucher.note||''};
         }
         const discountAmount = Number((itemDiscountAmount+voucherDiscountAmount).toFixed(2));
-        const finalAmount = Number(Math.max(0,subtotal-discountAmount).toFixed(2));
+        const taxableAmount = Number(Math.max(0,subtotal-discountAmount).toFixed(2));
+        const billingType = document.getElementById('b-billing-type')?.value === 'gst' ? 'gst' : 'non-gst';
+        const profileForTax = state.settings.receiptProfile || {};
+        const sellerGstin = String(profileForTax.gstin || '').trim().toUpperCase();
+        const buyerGstin = String(document.getElementById('b-cust-gstin')?.value || '').trim().toUpperCase();
+        const gstPct = billingType === 'gst' ? Number(document.getElementById('b-gst')?.value || 18) : 0;
+        if (billingType === 'gst' && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(sellerGstin)) throw new Error('GST Tax Invoice ke liye Receipt Profile mein valid 15-character Seller GSTIN save karein.');
+        if (billingType === 'gst' && !(gstPct > 0 && gstPct <= 28)) throw new Error('Valid GST rate select karein.');
+        const gstAmt = billingType === 'gst' ? Number((taxableAmount * gstPct / 100).toFixed(2)) : 0;
+        const supplyType = document.getElementById('b-gst-supply')?.value || 'intra';
+        const cgstAmt = billingType === 'gst' && supplyType === 'intra' ? Number((gstAmt / 2).toFixed(2)) : 0;
+        const sgstAmt = billingType === 'gst' && supplyType === 'intra' ? Number((gstAmt - cgstAmt).toFixed(2)) : 0;
+        const igstAmt = billingType === 'gst' && supplyType === 'inter' ? gstAmt : 0;
+        const finalAmount = Number((taxableAmount + gstAmt).toFixed(2));
         const printWidth = document.getElementById('b-print-width')?.value || '80';
         const paymentMethod = document.getElementById('b-payment-method')?.value || 'Other';
         const selectedPaymentStatus = document.getElementById('b-payment-status')?.value || 'pending';
@@ -3776,8 +3820,8 @@
         createdReceiptNo = receiptNo;
         const profile = state.settings.receiptProfile || {};
         const inv = {
-          billNo: receiptNo, receiptNo, docType: 'sales-receipt', billingType: 'non-gst',
-          gstPct: 0, gstAmt: 0, cgstAmt: 0, sgstAmt: 0, igstAmt: 0, gstin: '',
+          billNo: receiptNo, receiptNo, docType: billingType === 'gst' ? 'tax-invoice' : 'sales-receipt', billingType,
+          gstPct, gstAmt, cgstAmt, sgstAmt, igstAmt, gstin: billingType === 'gst' ? sellerGstin : '', buyerGstin: billingType === 'gst' ? buyerGstin : '', gstSupplyType: supplyType,
           orderId: orderId || '', printWidth, stockApprovalStatus: 'not-required',
           stockDeducted: false, createdAtMs: Date.now(),
           date: now.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
@@ -3789,7 +3833,7 @@
           product: lineItems.map(x=>x.product).join(', '), lineItems,
           brandModel: document.getElementById('b-brand-model').value.trim(),
           van: lineItems[0].van || '', qty, unitPrice, baseRate: unitPrice,
-          subtotal, itemDiscountAmount, voucherDiscountAmount, voucher: voucherRecord, discountAmount, totalAmount: finalAmount, finalAmount,
+          subtotal, itemDiscountAmount, voucherDiscountAmount, voucher: voucherRecord, discountAmount, taxableAmount, totalAmount: finalAmount, finalAmount,
           amountWords: numberToIndianWords(finalAmount),
           productKey: document.getElementById('b-key').value.trim(),
           paymentMethod, paymentStatus,
@@ -3798,10 +3842,10 @@
           note: document.getElementById('b-note').value.trim(), renewalDate: renewalDateStr,
           receiptBusiness: {
             businessName: profile.businessName || 'SANZONE INFOTECH', address: profile.address || '',
-            phone: profile.phone || '', email: profile.email || '', logoUrl: profile.logoUrl || '',
+            phone: profile.phone || '', email: profile.email || '', gstin: billingType === 'gst' ? sellerGstin : '', logoUrl: profile.logoUrl || '',
             footer: profile.footer || '', bankDetails: profile.bankDetails || '', upiDetails: profile.upiDetails || ''
           },
-          receiptDisclaimer: 'GST NOT CHARGED. Seller is currently not registered under GST. This document is a sales receipt and not a GST tax invoice.',
+          receiptDisclaimer: billingType === 'gst' ? 'GST charged as shown in the tax summary.' : 'GST NOT CHARGED. This document is a Non-GST sales receipt, not a GST tax invoice.',
           status: 'active', historicalReviewFlag: false
         };
 
@@ -3945,7 +3989,8 @@
       const bizName = profile.businessName || state.settings.fields.businessName?.value || 'SANZONE INFOTECH';
       const waNum = profile.phone || state.settings.fields.altNumber?.value || '';
       const webUrl = state.settings.fields.website?.value || '';
-      const isHistoricalGst = inv.billingType === 'gst' && inv.docType !== 'sales-receipt';
+      const isGstInvoice = inv.billingType === 'gst';
+      const isHistoricalGst = isGstInvoice && inv.docType !== 'tax-invoice' && inv.docType !== 'sales-receipt';
       const qty = Number(inv.qty) || 1;
       const unitPrice = Number(inv.unitPrice ?? inv.baseRate) || 0;
       const subtotal = Number(inv.subtotal ?? (qty * unitPrice)) || 0;
@@ -3967,8 +4012,9 @@
               ${profile.email ? `<div>Email: ${escapeHtml(profile.email)}</div>` : ''}
             </div>
             <div style="text-align:right;">
-              <div style="font-size:16px;font-weight:900;">${isHistoricalGst ? 'HISTORICAL GST DOCUMENT — REVIEW REQUIRED' : 'SANZONE INFOTECH – SALES RECEIPT'}</div>
-              <div><strong>Receipt No:</strong> ${escapeHtml(inv.receiptNo || inv.billNo)}</div>
+              <div style="font-size:16px;font-weight:900;">${isGstInvoice ? 'GST TAX INVOICE' : 'SANZONE INFOTECH – SALES RECEIPT'}</div>
+              <div><strong>${isGstInvoice ? 'Invoice No' : 'Receipt No'}:</strong> ${escapeHtml(inv.receiptNo || inv.billNo)}</div>
+              ${isGstInvoice ? `<div><strong>Seller GSTIN:</strong> ${escapeHtml(inv.gstin || profile.gstin || '')}</div>` : ''}
               <div><strong>Date & Time:</strong> ${escapeHtml(inv.dateTime || inv.date || '')}</div>
               ${inv.txnId ? `<div><strong>Transaction ID:</strong> ${escapeHtml(inv.txnId)}</div>` : ''}
               <div><strong>Payment:</strong> ${escapeHtml(inv.paymentMethod || 'Not recorded')} — ${escapeHtml(inv.paymentStatus || 'Legacy record')}</div>
@@ -3978,6 +4024,7 @@
           <div style="margin-bottom:10px;">
             <strong>Customer:</strong> ${escapeHtml(inv.customerName || '')} | <strong>Mobile:</strong> ${escapeHtml(inv.phone || '')}<br>
             ${inv.email ? `<strong>Email:</strong> ${escapeHtml(inv.email)} | ` : ''}${inv.address ? `<strong>Address:</strong> ${escapeHtml(inv.address)}` : ''}
+            ${isGstInvoice && inv.buyerGstin ? `<br><strong>Customer GSTIN:</strong> ${escapeHtml(inv.buyerGstin)}` : ''}
           </div>
           <table class="inv-table">
             <thead><tr><th>Product / Description</th><th>Qty</th><th>Unit Price (₹)</th><th>Discount (₹)</th><th>Amount (₹)</th></tr></thead>
@@ -3986,8 +4033,9 @@
           <div style="margin:8px 0;text-align:right;">
             <div>Subtotal: <strong>₹${subtotal.toFixed(2)}</strong></div>
             <div>Discount: <strong>− ₹${discount.toFixed(2)}</strong></div>
+            ${isGstInvoice ? `<div>Taxable Value: <strong>₹${Number(inv.taxableAmount ?? (subtotal-discount)).toFixed(2)}</strong></div>` : ''}
             ${inv.voucher ? `<div>Voucher (${escapeHtml(inv.voucher.code)}): <strong>− ₹${Number(inv.voucher.discountAmount||0).toFixed(2)}</strong></div>` : ''}
-            ${isHistoricalGst ? `<div>Historical GST recorded: ₹${Number(inv.gstAmt) || 0}</div>` : `<div>GST: ₹0.00</div><div>CGST / SGST / IGST: ₹0.00</div>`}
+            ${isGstInvoice ? (inv.gstSupplyType === 'inter' ? `<div>IGST (${Number(inv.gstPct)||0}%): ₹${(Number(inv.igstAmt ?? inv.gstAmt)||0).toFixed(2)}</div>` : `<div>CGST (${(Number(inv.gstPct)||0)/2}%): ₹${(Number(inv.cgstAmt)||0).toFixed(2)}</div><div>SGST (${(Number(inv.gstPct)||0)/2}%): ₹${(Number(inv.sgstAmt)||0).toFixed(2)}</div>`) : `<div>GST: ₹0.00</div><div>CGST / SGST / IGST: ₹0.00</div>`}
             <div style="font-size:17px;border-top:1px solid #111;margin-top:5px;padding-top:5px;">Final Amount: <strong>₹${total.toFixed(2)}</strong></div>
           </div>
           <div style="margin-bottom:8px;"><strong>Amount in Words:</strong> ${escapeHtml(inv.amountWords || numberToIndianWords(total))}</div>
@@ -3995,7 +4043,7 @@
           ${inv.renewalDate ? `<div class="inv-renewal-box"><strong>PLAN RENEWAL DATE: ${escapeHtml(inv.renewalDate)}</strong></div>` : ''}
           ${profile.bankDetails ? `<div style="font-size:11px;margin-top:8px;"><strong>Bank Details:</strong><br>${escapeHtml(profile.bankDetails).replace(/\n/g, '<br>')}</div>` : ''}
           ${profile.upiDetails ? `<div style="font-size:11px;margin-top:8px;"><strong>UPI Details:</strong><br>${escapeHtml(profile.upiDetails).replace(/\n/g, '<br>')}</div>` : ''}
-          ${!isHistoricalGst ? `<div style="font-size:10px;border:1px solid #111;padding:8px;margin-top:10px;font-weight:700;">GST NOT CHARGED. Seller is currently not registered under GST. This document is a sales receipt and not a GST tax invoice.</div>` : ''}
+          ${!isGstInvoice ? `<div style="font-size:10px;border:1px solid #111;padding:8px;margin-top:10px;font-weight:700;">GST NOT CHARGED. This document is a Non-GST sales receipt, not a GST tax invoice.</div>` : `<div style="font-size:10px;border:1px solid #111;padding:8px;margin-top:10px;font-weight:700;">GST Tax Invoice. Tax is calculated on the taxable value shown above.</div>`}
           <div class="inv-terms"><strong>Terms & Conditions:</strong><br>${escapeHtml(state.settings.terms || '').replace(/\n/g, '<br>')}</div>
           <div class="inv-footer-auto"><span>${escapeHtml(profile.footer || 'Thank you for your business.')}</span><span>${escapeHtml(waNum)}</span><span>${escapeHtml(webUrl)}</span></div>
         </div>
@@ -4926,6 +4974,7 @@
         'receipt-address': p.address || '',
         'receipt-phone': p.phone || '',
         'receipt-email': p.email || '',
+        'receipt-gstin': p.gstin || '',
         'receipt-logo-url': p.logoUrl || '',
         'receipt-footer': p.footer || 'Thank you for your business.',
         'receipt-bank-details': p.bankDetails || '',
@@ -4935,11 +4984,14 @@
     }
 
     async function saveReceiptProfileSettings() {
+      const enteredGstin = document.getElementById('receipt-gstin').value.trim().toUpperCase();
+      if (enteredGstin && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(enteredGstin)) { alert('GSTIN format valid nahi hai. 15-character GSTIN check karein.'); return; }
       state.settings.receiptProfile = {
         businessName: document.getElementById('receipt-business-name').value.trim() || 'SANZONE INFOTECH',
         address: document.getElementById('receipt-address').value.trim(),
         phone: document.getElementById('receipt-phone').value.trim(),
         email: document.getElementById('receipt-email').value.trim(),
+        gstin: document.getElementById('receipt-gstin').value.trim().toUpperCase(),
         logoUrl: document.getElementById('receipt-logo-url').value.trim(),
         footer: document.getElementById('receipt-footer').value.trim(),
         bankDetails: document.getElementById('receipt-bank-details').value.trim(),
@@ -4982,7 +5034,7 @@
       const e = state.settings.enterprise || { printer: 'both', billingMode: 'non-gst', stockMode: 'auto', usersMode: 'staff' };
       const set = (id, value) => { const el = document.getElementById(id); if (el) el.value = value; };
       set('ent-printer', e.printer || 'both');
-      set('ent-billing-mode', 'non-gst');
+      set('ent-billing-mode', e.billingMode === 'gst' ? 'gst' : 'non-gst');
       set('ent-stock-mode', e.stockMode || 'auto');
       set('ent-users-mode', e.usersMode || 'staff');
     }
@@ -4990,11 +5042,10 @@
     async function saveEnterpriseBillingSettings() {
       state.settings.enterprise = {
         printer: document.getElementById('ent-printer').value,
-        billingMode: 'non-gst',
+        billingMode: document.getElementById('ent-billing-mode').value === 'gst' ? 'gst' : 'non-gst',
         stockMode: document.getElementById('ent-stock-mode').value,
         usersMode: document.getElementById('ent-users-mode').value
       };
-      enforceNonGstConfig();
       await pushCatalogAndConfigToCloud(true);
       const status = document.getElementById('ent-settings-status');
       if (status) status.textContent = 'Enterprise settings saved.';
@@ -5108,10 +5159,20 @@
     }
 
     function onBillTypeChange() {
-      const typeEl = document.getElementById('b-billing-type');
-      if (typeEl) { typeEl.value = 'non-gst'; typeEl.disabled = true; }
+      const type = document.getElementById('b-billing-type')?.value || 'non-gst';
+      const isGst = type === 'gst';
+      ['bill-gst-rate-wrap','bill-gst-supply-wrap','bill-buyer-gstin-wrap'].forEach(id => {
+        const el = document.getElementById(id); if (el) el.style.display = isGst ? '' : 'none';
+      });
       const gst = document.getElementById('b-gst');
-      if (gst) { gst.value = '0'; gst.disabled = true; }
+      if (gst) gst.disabled = !isGst;
+      const buyer = document.getElementById('b-cust-gstin');
+      if (buyer) buyer.disabled = !isGst;
+      const profile = state.settings.receiptProfile || {};
+      const status = document.getElementById('bill-create-modal');
+      if (isGst && !String(profile.gstin || '').trim()) {
+        // Keep the choice visible; final save validates seller GSTIN and gives a clear instruction.
+      }
     }
 
     async function saveTemplates() {
