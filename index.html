@@ -741,6 +741,7 @@
         <button type="button" class="admin-menu-btn" onclick="switchAdminTab('layout', this)">🎨 Header, Menu & Note Bar</button>
         <button type="button" class="admin-menu-btn" onclick="switchAdminTab('slides', this)">🖼️ Slides, Cards & Video</button>
         <button type="button" class="admin-menu-btn" onclick="switchAdminTab('v14-media', this)">🚀 V14 Advanced Media Admin</button>
+        <button type="button" class="admin-menu-btn" onclick="switchAdminTab('payment-options', this)">💳 Payment Options</button>
         <button type="button" class="admin-menu-btn" onclick="switchAdminTab('settings', this)">⚙️ Store Settings & Templates</button>
         <button type="button" class="admin-menu-btn" onclick="switchAdminTab('firebase', this)">🔥 Firebase Live Sync & Backup</button>
         <button type="button" class="admin-menu-btn" onclick="switchAdminTab('analytics', this)">📊 Reports & Analytics</button>
@@ -1151,6 +1152,30 @@
         </div>
 
         <!-- 7. STORE SETTINGS (SHOW/HIDE TOGGLES, UPI QR, TEMPLATES, TERMS) -->
+        <div id="admin-payment-options" class="admin-section" style="display:none;">
+          <div class="card" id="payment-mode-admin-card">
+            <h3>💳 Customer Payment Modes</h3>
+            <p style="font-size:12px;color:#64748b;">Yahan se customer ko dikhne wale payment options chuney. Mode select karke neeche <b>Save Payment Modes</b> dabayein.</p>
+            <div class="form-grid">
+              <div class="form-group" style="border:1px solid #dbe4f0;border-radius:10px;padding:12px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+                  <div><strong>Razorpay Payment</strong><div style="font-size:11px;color:#64748b;margin-top:4px;">Online gateway • Razorpay TEST MODE (Cloudflare Worker se verify hota hai)</div></div>
+                  <label style="display:flex;align-items:center;gap:7px;margin:0;white-space:nowrap;"><input type="checkbox" id="set-payment-razorpay" style="width:20px;height:20px;"> <span>Show</span></label>
+                </div>
+              </div>
+              <div class="form-group" style="border:1px solid #dbe4f0;border-radius:10px;padding:12px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+                  <div><strong>UPI Manual Payment</strong><div style="font-size:11px;color:#64748b;margin-top:4px;">UPI QR, UPI apps, transaction ID and payment proof</div></div>
+                  <label style="display:flex;align-items:center;gap:7px;margin:0;white-space:nowrap;"><input type="checkbox" id="set-payment-upi-manual" style="width:20px;height:20px;"> <span>Show</span></label>
+                </div>
+              </div>
+            </div>
+            <div id="payment-mode-admin-note" style="font-size:11px;color:#92400e;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:9px;margin-top:8px;">Razorpay TEST MODE: payment tabhi paid mark hoga jab Cloudflare Worker server par verify kar de. Pehle Worker ka /health check karein. Manual UPI backup ke liye ON rakh sakte hain.</div>
+            <button type="button" class="btn" style="margin-top:10px;" onclick="savePaymentModes()">Save Payment Modes</button>
+            <div id="payment-mode-save-status" role="status" style="font-size:12px;font-weight:700;margin-top:8px;"></div>
+          </div>
+        </div>
+
         <div id="admin-settings" class="admin-section" style="display:none;">
           <div class="card" id="footer-admin-editor">
             <h3>🖤 Customer Footer Manager</h3>
@@ -1175,25 +1200,6 @@
               <textarea id="set-terms" rows="3"></textarea>
             </div>
             <button type="button" class="btn" style="margin-top:12px;" onclick="saveStoreSettings()">Save Store Settings</button>
-          </div>
-          <div class="card" id="payment-mode-admin-card">
-            <h3>💳 Customer Payment Modes</h3>
-            <p style="font-size:12px;color:#64748b;">Choose which payment options customers can see after placing an order. Changes save with Store Settings.</p>
-            <div class="form-grid">
-              <div class="form-group" style="border:1px solid #dbe4f0;border-radius:10px;padding:12px;">
-                <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
-                  <div><strong>Razorpay Payment</strong><div style="font-size:11px;color:#64748b;margin-top:4px;">Online gateway • Requires live Razorpay backend integration</div></div>
-                  <label style="display:flex;align-items:center;gap:7px;margin:0;white-space:nowrap;"><input type="checkbox" id="set-payment-razorpay" style="width:20px;height:20px;"> <span>Show</span></label>
-                </div>
-              </div>
-              <div class="form-group" style="border:1px solid #dbe4f0;border-radius:10px;padding:12px;">
-                <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
-                  <div><strong>UPI Manual Payment</strong><div style="font-size:11px;color:#64748b;margin-top:4px;">UPI QR, UPI apps, transaction ID and payment proof</div></div>
-                  <label style="display:flex;align-items:center;gap:7px;margin:0;white-space:nowrap;"><input type="checkbox" id="set-payment-upi-manual" style="width:20px;height:20px;"> <span>Show</span></label>
-                </div>
-              </div>
-            </div>
-            <div id="payment-mode-admin-note" style="font-size:11px;color:#92400e;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:9px;margin-top:8px;">Razorpay is currently a setup placeholder. Enabling it only displays the option; real payment collection requires server-side order creation and payment verification.</div>
           </div>
           <div class="card" id="voucher-admin-card">
             <h3>🎟️ Voucher Code Manager</h3>
@@ -1492,7 +1498,7 @@
           <div id="modal-voucher-row" style="display:none;justify-content:space-between;font-size:13px;color:#15803d;"><span>Voucher Discount:</span><span id="modal-voucher-amount">−₹0</span></div>
           <div style="display:flex;justify-content:space-between;font-size:16px;"><span>Total Payable:</span><span id="modal-total-amount">₹0</span></div>
         </div>
-        <button type="submit" class="btn" style="width:100%;padding:13px;">Book & Generate UPI QR</button>
+        <button type="submit" class="btn" style="width:100%;padding:13px;">Book & Continue to Payment</button>
       </form>
 
       <div id="booking-step-2" class="hidden" style="text-align:center;">
@@ -1512,16 +1518,16 @@
         <!-- PAYMENT GATEWAY UI: frontend placeholder only; activate after secure backend setup -->
         <div id="online-payment-gateways" style="text-align:left;background:#fff;border:1px solid #dbe4f0;border-radius:10px;padding:12px;margin:0 0 12px;">
           <div style="font-size:12px;font-weight:900;color:#172554;margin-bottom:8px;">PAY ONLINE SECURELY</div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-            <button type="button" class="btn-blue" id="pay-with-razorpay" style="padding:11px;background:#2457d6;" onclick="showGatewayIntegrationPending('Razorpay')">
+          <div style="display:grid;grid-template-columns:1fr;gap:8px;">
+            <button type="button" class="btn-blue" id="pay-with-razorpay" style="padding:11px;background:#2457d6;" onclick="payWithRazorpay()">
               <span style="font-weight:900;">Razorpay</span><br><small>UPI • Cards • Net Banking</small>
             </button>
-            <button type="button" class="btn-blue" id="pay-with-cashfree" style="padding:11px;background:#146c43;" onclick="showGatewayIntegrationPending('Cashfree')">
+            <button type="button" class="btn-blue" id="pay-with-cashfree" style="display:none;padding:11px;background:#146c43;" onclick="showGatewayIntegrationPending('Cashfree')">
               <span style="font-weight:900;">Cashfree</span><br><small>UPI • Cards • Net Banking</small>
             </button>
           </div>
           <div id="gateway-integration-status" role="status" style="font-size:11px;line-height:1.5;color:#92400e;background:#fffbeb;border:1px solid #fde68a;border-radius:7px;padding:8px;margin-top:8px;">
-            Setup pending: Razorpay aur Cashfree ke live payments backend, API credentials aur server-side verification ke baad enable honge. Abhi koi payment gateway transaction start nahi hota.
+            Razorpay TEST MODE: Razorpay dabane par secure test checkout khulega.
           </div>
         </div>
 
@@ -2110,6 +2116,7 @@
         const { id, ...rest } = order;
         await db.collection('orders').doc(id).set({
           ...rest,
+          id: id,
           createdAtMs: rest.createdAtMs || Date.now()
         }, { merge: true });
         saveLocalState();
@@ -2972,10 +2979,119 @@
       pendingBannerDismissed = false;
     }
 
+    // Razorpay checkout is routed through the Cloudflare Worker. Secret keys stay server-side.
+    const SANZONE_RAZORPAY_WORKER_URL = 'https://sanzone-payment.real-santosh-k.workers.dev';
+    let sanzoneRazorpayScriptPromise = null;
+
+    function loadSanzoneRazorpayCheckout() {
+      if (window.Razorpay) return Promise.resolve(true);
+      if (sanzoneRazorpayScriptPromise) return sanzoneRazorpayScriptPromise;
+      sanzoneRazorpayScriptPromise = new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+        script.async = true;
+        script.onload = () => window.Razorpay ? resolve(true) : reject(new Error('Razorpay checkout library load nahi hui.'));
+        script.onerror = () => reject(new Error('Razorpay checkout load nahi hua. Internet connection check karein.'));
+        document.head.appendChild(script);
+      });
+      return sanzoneRazorpayScriptPromise;
+    }
+
+    async function payWithRazorpay() {
+      const orderId = activeDraftOrderId;
+      const order = (state.orders || []).find(x => x.id === orderId);
+      const button = document.getElementById('pay-with-razorpay');
+      const status = document.getElementById('gateway-integration-status');
+      if (!orderId || !order) { alert('Order details nahi mile. Booking dobara open karein.'); return; }
+      if (!firebaseReady || !db) { alert('Firebase connected nahi hai. Payment start nahi kiya gaya.'); return; }
+      if (order.paymentVerified || String(order.paymentStatus || '').toLowerCase() === 'received') {
+        alert('Is order ka payment pehle hi verified hai.'); return;
+      }
+      let checkoutLaunched = false;
+      if (button) { button.disabled = true; button.textContent = 'Connecting securely…'; }
+      if (status) status.textContent = 'Razorpay Test Mode: secure order create ho raha hai…';
+      try {
+        await loadSanzoneRazorpayCheckout();
+        const createResponse = await fetch(SANZONE_RAZORPAY_WORKER_URL + '/create-order', {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ appOrderId: orderId })
+        });
+        const created = await createResponse.json().catch(() => ({}));
+        if (!createResponse.ok || !created.ok) throw new Error(created.error || created.details || 'Razorpay order create nahi hua.');
+        // This project is being tested first. Refuse live keys to prevent accidental real charges.
+        if (!String(created.keyId || '').startsWith('rzp_test_')) {
+          throw new Error('Safety check: Cloudflare Worker TEST key use nahi kar raha. Cloudflare Secrets mein Razorpay TEST Key ID set karke Worker deploy karein.');
+        }
+        const options = {
+          key: created.keyId,
+          amount: created.amount,
+          currency: created.currency || 'INR',
+          name: 'SANZONE INFOTECH',
+          description: String(order.productName || 'Website order').slice(0, 120),
+          order_id: created.razorpayOrderId,
+          prefill: { name: order.customerName || '', email: order.email || '', contact: order.phone || '' },
+          notes: { app_order_id: orderId },
+          theme: { color: '#2457d6' },
+          handler: async function (response) {
+            let verificationFailed = false;
+            if (status) status.textContent = 'Payment response mila. Server par verification chal raha hai…';
+            try {
+              const verifyResponse = await fetch(SANZONE_RAZORPAY_WORKER_URL + '/verify-payment', {
+                method: 'POST', headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({
+                  appOrderId: orderId,
+                  razorpay_order_id: response.razorpay_order_id,
+                  razorpay_payment_id: response.razorpay_payment_id,
+                  razorpay_signature: response.razorpay_signature
+                })
+              });
+              const verified = await verifyResponse.json().catch(() => ({}));
+              if (!verifyResponse.ok || !verified.ok || verified.verified !== true) {
+                throw new Error(verified.error || 'Payment server verification complete nahi hui.');
+              }
+              order.paymentVerified = true;
+              order.paymentStatus = 'received';
+              order.paymentMethod = 'Razorpay';
+              order.txnId = response.razorpay_payment_id;
+              order.status = 'Payment Verified';
+              order.paymentVerifiedAtMs = Date.now();
+              saveLocalState();
+              updatePendingPaymentBanner();
+              if (status) status.textContent = 'Payment verified successfully. Order ID: ' + orderId;
+              alert('Payment successful aur server se verify ho gaya! Order ID: ' + orderId);
+            } catch (verifyError) {
+              verificationFailed = true;
+              if (button) { button.disabled = true; button.textContent = 'Verification pending'; }
+              if (status) status.textContent = 'Payment response aaya, lekin verification pending hai. Order ID ke saath support se contact karein.';
+              alert('Payment ko abhi verified nahi dikhaya gaya. ' + (verifyError.message || 'Verification pending') + '\nOrder ID: ' + orderId);
+            } finally {
+              if (button && !verificationFailed) { button.disabled = false; button.innerHTML = '<span style="font-weight:900;">Razorpay</span><br><small>UPI • Cards • Net Banking</small>'; }
+            }
+          },
+          modal: { ondismiss: function () {
+            if (status) status.textContent = 'Checkout band hua. Agar payment kiya tha to order status verify hone tak pending rahega.';
+            if (button) { button.disabled = false; button.innerHTML = '<span style="font-weight:900;">Razorpay</span><br><small>UPI • Cards • Net Banking</small>'; }
+          } }
+        };
+        const checkout = new window.Razorpay(options);
+        checkout.on('payment.failed', function (failure) {
+          if (status) status.textContent = 'Payment failed / incomplete. Aap dobara try kar sakte hain.';
+          alert('Payment complete nahi hua: ' + (failure.error?.description || 'Please try again.'));
+        });
+        checkout.open();
+        checkoutLaunched = true;
+      } catch (error) {
+        if (status) status.textContent = 'Razorpay start nahi hua: ' + (error.message || 'Unknown error');
+        alert('Razorpay start nahi hua: ' + (error.message || 'Unknown error'));
+      } finally {
+        if (!checkoutLaunched && button && button.disabled) { button.disabled = false; button.innerHTML = '<span style="font-weight:900;">Razorpay</span><br><small>UPI • Cards • Net Banking</small>'; }
+      }
+    }
+
     function showGatewayIntegrationPending(provider) {
       const status = document.getElementById('gateway-integration-status');
-      if (status) status.innerText = provider + ' integration pending hai. Backend create hone, credentials securely configure hone aur payment verification test hone ke baad hi ye option live hoga. Abhi payment initiate nahi hua hai.';
-      alert(provider + ' abhi connect nahi hai. Payment backend last stage mein add hoga.');
+      if (status) status.innerText = provider + ' integration pending hai. Is payment method ko abhi use na karein.';
+      alert(provider + ' abhi connected nahi hai.');
     }
 
     function applyCustomerPaymentModeVisibility() {
@@ -2989,7 +3105,7 @@
       if (manualActions) manualActions.style.display = manualOn ? '' : 'none';
       if (gateway) gateway.style.display = razorpayOn ? '' : 'none';
       const note = document.getElementById('gateway-integration-status');
-      if (note && razorpayOn) note.textContent = 'Razorpay option enabled by admin, but live payment integration is not connected yet. Customers cannot complete a Razorpay payment until secure backend setup and verification are completed.';
+      if (note && razorpayOn) note.textContent = 'Razorpay Test Mode enabled. Payment is verified on the server before the order is marked paid.';
       const title = document.querySelector('#booking-step-2 > div:first-child');
       if (title) title.style.display = (manualOn || razorpayOn) ? '' : 'none';
     }
@@ -3008,9 +3124,8 @@
       const paymentModes = state.settings.paymentModes || { razorpay:false, upiManual:true };
       const manualUpiOn = paymentModes.upiManual !== false;
       const razorpayOn = !!paymentModes.razorpay;
-      if (!manualUpiOn) {
-        if (razorpayOn) showGatewayIntegrationPending('Razorpay');
-        else alert('Abhi koi working payment method enabled nahi hai. Store admin se contact karein.');
+      if (!manualUpiOn && !razorpayOn) {
+        alert('Abhi koi working payment method enabled nahi hai. Store admin se contact karein.');
         return;
       }
       if (!firebaseReady || !db) {
@@ -3068,11 +3183,16 @@
         const qrBox=document.getElementById('upi-qrcode-box'); qrBox.innerHTML='';
         try { if(typeof QRCode!=='undefined') new QRCode(qrBox,{text:activeUpiPayUrl,width:175,height:175}); else throw new Error('QR library unavailable'); }
         catch(qrErr){qrBox.innerHTML=`<div style="padding:14px;border:1px dashed #333;border-radius:6px;font-size:12px;word-break:break-all;">UPI ID: <b>${escapeHtml(upiId)}</b><br>Payee: <b>${escapeHtml(upiName)}</b><br>Amount: <b>₹${total.toFixed(2)}</b></div>`;}
-      } else { activeUpiPayUrl=''; }
+      } else {
+        activeUpiPayUrl='';
+        const qrBox=document.getElementById('upi-qrcode-box'); if(qrBox) qrBox.innerHTML='';
+      }
       if(cartMode){customerCart=[];persistCustomerCart();}
       document.getElementById('booking-step-1').classList.add('hidden');
       document.getElementById('booking-step-2').classList.remove('hidden');
       applyCustomerPaymentModeVisibility();
+      // Razorpay ON hai to booking ke turant baad Razorpay checkout khud khul jaye (button retry ke liye rahega).
+      if (razorpayOn) setTimeout(() => { payWithRazorpay(); }, 400);
     }
 
     function launchDirectUpiApp(appName) {
@@ -5232,6 +5352,28 @@
       await pushCatalogAndConfigToCloud(true);
       const el = document.getElementById('receipt-profile-status');
       if (el) el.textContent = 'Receipt profile saved.';
+    }
+
+    async function savePaymentModes() {
+      const st = document.getElementById('payment-mode-save-status');
+      const showRazorpay = document.getElementById('set-payment-razorpay').checked;
+      const showManualUpi = document.getElementById('set-payment-upi-manual').checked;
+      if (!showRazorpay && !showManualUpi) { alert('Kam se kam ek customer payment mode ON rakhein.'); return; }
+      const upiInput = document.getElementById('set-upi-id');
+      const upiId = ((upiInput && upiInput.value) || state.settings.upiId || '').trim();
+      if (showManualUpi && !upiId.includes('@')) { alert('UPI Manual ON hai. Settings mein valid UPI ID enter karke Save Store Settings karein, ya UPI Manual OFF karein.'); return; }
+      state.settings.paymentModes = { razorpay: showRazorpay, upiManual: showManualUpi };
+      if (st) { st.style.color = '#92400e'; st.textContent = 'Save ho raha hai…'; }
+      try {
+        await pushCatalogAndConfigToCloud(false);
+        const enabled = [showRazorpay ? 'Razorpay' : '', showManualUpi ? 'UPI Manual' : ''].filter(Boolean).join(' + ');
+        const cloud = (typeof firebaseReady !== 'undefined' && firebaseReady && db) ? 'cloud mein save ho gaya' : 'sirf is browser mein save hua (Firebase connected nahi)';
+        if (st) { st.style.color = (cloud.startsWith('cloud')) ? '#166534' : '#b91c1c'; st.textContent = 'Payment modes saved: ' + enabled + ' — ' + cloud + '.'; }
+        alert('Payment modes saved: ' + enabled);
+      } catch (err) {
+        if (st) { st.style.color = '#b91c1c'; st.textContent = 'Save nahi hua: ' + (err.message || 'Unknown error'); }
+        alert('Payment modes save nahi hue: ' + (err.message || 'Unknown error'));
+      }
     }
 
     async function saveStoreSettings() {
